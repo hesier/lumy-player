@@ -75,9 +75,22 @@ internal class PlayerRemoteInput(
             return true
         }
         controls.scheduleHide()
+        if (overlays.skipHasFocus) {
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    if (down) binding.seek.requestFocus()
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_UP -> return true
+            }
+        }
         if (episodes.handleKey(event)) return true
         if (binding.seek.hasFocus()) {
             when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> if (overlays.skipVisible) {
+                    if (down) binding.skip.requestFocus()
+                    return true
+                }
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
                     if (down) seek.scrub(event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT, event.repeatCount)
                     return true

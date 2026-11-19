@@ -44,6 +44,9 @@ internal class PlayerOverlayController(
     private var markerJob: Job? = null
     private var upNextJob: Job? = null
     private var skipTarget: Long? = null
+    private var skipMarker: Marker? = null
+    private var skipExpired = false
+    private var skipJob: Job? = null
     private val controlsVisible get() = binding.controls.visibility == View.VISIBLE
 
     var upNextDismissed = false
@@ -51,8 +54,11 @@ internal class PlayerOverlayController(
     val hasFocus get() = binding.skip.hasFocus() || binding.upNext.hasFocus()
     val upNextVisible get() = binding.upNext.visibility == View.VISIBLE
     val upNextHasFocus get() = binding.upNext.hasFocus()
+    val skipVisible get() = binding.skip.visibility == View.VISIBLE
+    val skipHasFocus get() = binding.skip.hasFocus()
 
     init {
+        binding.controls.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateSkipPosition() }
         binding.upNextFrame.clipToRoundedBackground()
         binding.upNextPlay.setOnClickListener { onPlayNext() }
         binding.upNextCancel.setOnClickListener { dismissUpNext() }
@@ -74,14 +80,21 @@ internal class PlayerOverlayController(
         markerJob?.cancel()
         hideOverlays()
         autoSkipped.clear()
+        skipMarker = null
+        skipExpired = false
         upNextDismissed = false
     }
 
-    private fun checkMarkers() {
+    private fun checkMarkers(revealSkip: Boolean = false) {
         val pos = positionMs()
         val duration = durationMs()
         val markers = if (server.session.kind == ServerKind.FNOS) detail.fnOsPlaybackMarkers(duration) else detail.markers
         val active = markers.firstOrNull { pos >= it.startMs && pos < it.endMs - 1_000 }
+        if (active != skipMarker) {
+            hideSkip()
+            skipMarker = active
+            skipExpired = false
+        }
         val next = nextEpisode()?.takeIf { settings.autoPlayNext && !upNextDismissed }
         val autoSkipCredits = active?.type == MarkerType.CREDITS && settings.skipCredits == SkipMode.AUTO
         val unmarkedEnding = markers.none { it.type == MarkerType.CREDITS } &&
@@ -107,23 +120,52 @@ internal class PlayerOverlayController(
                 hideSkip()
                 skipTo(active.endMs)
             }
-            else -> showSkip(active)
+            else -> showSkip(active, revealSkip)
         }
     }
 
-    private fun showSkip(marker: Marker) {
+    private fun showSkip(marker: Marker, revealSkip: Boolean) {
         skipTarget = marker.endMs
-        if (binding.skip.visibility == View.VISIBLE || controlsVisible) return
+        if (skipVisible || (skipExpired && !revealSkip)) return
         binding.skipLabel.setText(if (marker.type == MarkerType.INTRO) R.string.skip_intro else R.string.skip_credits)
         binding.skip.visibility = View.VISIBLE
         binding.skip.setOnClickListener { skipTarget?.let(::skipTo); hideSkip() }
-        binding.skip.requestFocus()
+        updateSkipPosition()
+        if (!controlsVisible) binding.skip.requestFocus()
+        skipJob?.cancel()
+        skipJob = activity.lifecycleScope.launch {
+            delay(SKIP_PROMPT_MS)
+            skipExpired = true
+            // Keep the prompt available while navigating the controls.
+            if (!controlsVisible) hideSkip()
+        }
     }
 
     fun hideSkip() {
-        if (binding.skip.visibility != View.VISIBLE) return
+        skipJob?.cancel()
+        if (!skipVisible) return
+        if (skipHasFocus && controlsVisible) binding.seek.requestFocus()
         binding.skip.visibility = View.GONE
         skipTarget = null
+    }
+
+    fun onControlsShown() {
+        if (::detail.isInitialized) checkMarkers(revealSkip = true)
+        updateSkipPosition()
+    }
+
+    fun onControlsHidden() {
+        if (skipVisible) {
+            skipExpired = true
+            hideSkip()
+        }
+        updateSkipPosition()
+    }
+
+    private fun updateSkipPosition() {
+        binding.skip.translationY = if (controlsVisible) {
+            -(binding.controls.height - binding.controls.paddingTop).toFloat()
+        } else 0f
     }
 
     private fun skipTo(target: Long) {
@@ -172,6 +214,7 @@ internal class PlayerOverlayController(
     private companion object {
         const val TAG = "LumyPlayer"
         const val MARKER_POLL_MS = 500L
+        const val SKIP_PROMPT_MS = 5_000L
         const val UP_NEXT_SECONDS = 10
         const val UP_NEXT_FALLBACK_MS = 10_000L
     }

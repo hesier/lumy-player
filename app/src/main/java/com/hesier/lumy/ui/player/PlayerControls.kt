@@ -38,8 +38,6 @@ internal class PlayerControls(
         onShow()
         autoHiddenAt = 0L
         if (!visible) {
-            // Marker polling restores the skip prompt after the controls hide.
-            overlays.hideSkip()
             binding.controlsHeader.visibility = View.VISIBLE
             binding.controlsHeader.alpha = 0f
             binding.controlsHeader.animate().alpha(1f).setDuration(150).start()
@@ -54,6 +52,7 @@ internal class PlayerControls(
                 Focus.BUTTONS -> binding.buttons.getChildAt(0)?.requestFocus()
                 Focus.NONE -> Unit
             }
+            overlays.onControlsShown()
             controlsJob?.cancel()
             controlsJob = activity.lifecycleScope.launch {
                 while (isActive) {
@@ -70,6 +69,7 @@ internal class PlayerControls(
         controlsJob?.cancel()
         binding.controlsHeader.visibility = View.GONE
         binding.controls.visibility = View.GONE
+        overlays.onControlsHidden()
         episodes.hideRow()
         tracks.setControlsVisible(false)
         seek.commit()

@@ -228,7 +228,7 @@
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="@dimen/screen_padding_h"
         android:layout_marginBottom="48dp"
-        android:background="@drawable/button_bg"
+        android:background="@drawable/skip_prompt_bg"
         android:focusable="true"
         android:gravity="center_vertical"
         android:orientation="horizontal"
@@ -242,7 +242,7 @@
             android:duplicateParentState="true"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_skip_next"
-            android:tint="@color/button_text" />
+            android:tint="@color/skip_prompt_text" />
 
         <TextView
             android:id="@+id/skip_label"
@@ -251,7 +251,7 @@
             android:layout_marginStart="8dp"
             android:duplicateParentState="true"
             android:fontFamily="sans-serif-medium"
-            android:textColor="@color/button_text"
+            android:textColor="@color/skip_prompt_text"
             android:textSize="16sp" />
     </LinearLayout>
 

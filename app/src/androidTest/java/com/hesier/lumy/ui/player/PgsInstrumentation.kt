@@ -104,6 +104,7 @@ class PgsInstrumentation : Instrumentation() {
                     "diagnostics" -> com.hesier.lumy.ui.diagnostics.DiagnosticExportTest(this).runAll()
                     "search" -> com.hesier.lumy.ui.search.SearchResultsNavigationTest(this).runAll()
                     "playback" -> PlaybackFeaturesTest(this).runAll()
+                    "skip-prompt" -> SkipPromptVisibilityTest(this).runAll()
                     else -> error("Unknown feature check: $feature")
                 }
                 result.putString("stream", "$message\n")
