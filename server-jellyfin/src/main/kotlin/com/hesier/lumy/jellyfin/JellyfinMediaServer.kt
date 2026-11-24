@@ -60,7 +60,7 @@ class JellyfinMediaServer(
                 "EnableImages" to "false",
                 "EnableUserData" to "false",
                 "EnableTotalRecordCount" to "true",
-                *query.params(),
+                *query.params(session.kind),
             ),
         )
     }
@@ -69,6 +69,13 @@ class JellyfinMediaServer(
     override val embedsSubtitles: Boolean get() = true
 
     override val supportsFavorites: Boolean get() = true
+
+    override fun supportedResolutions(libraryType: MediaType): List<ResolutionFilter> =
+        if (libraryType == MediaType.MOVIE) {
+            listOf(ResolutionFilter.ALL, ResolutionFilter.UHD_4K, ResolutionFilter.HD_720, ResolutionFilter.SD)
+        } else {
+            listOf(ResolutionFilter.ALL)
+        }
 
     /** 已经发过“开始播放”的会话，之后的上报走 Progress */
     private val startedSessions = Collections.synchronizedSet(HashSet<String>())
@@ -140,7 +147,7 @@ class JellyfinMediaServer(
                     "IncludeItemTypes" to "Movie,Series",
                     "StartIndex" to offset.toString(),
                     "Limit" to limit.toString(),
-                    *query.params(),
+                    *query.params(session.kind),
                 )
                 .withFields(),
         )
@@ -514,7 +521,7 @@ class JellyfinMediaServer(
     }
 }
 
-internal fun LibraryQuery.params(): Array<Pair<String, String>> = buildList {
+internal fun LibraryQuery.params(kind: ServerKind = ServerKind.JELLYFIN): Array<Pair<String, String>> = buildList {
     val (sortBy, order) = when (sort) {
         SortOrder.TITLE -> "SortName" to "Ascending"
         SortOrder.ADDED -> "DateCreated,SortName" to "Descending"
@@ -530,12 +537,10 @@ internal fun LibraryQuery.params(): Array<Pair<String, String>> = buildList {
         WatchFilter.ALL -> Unit
     }
     genreId?.let { add("GenreIds" to it) }
-    // 和 VideoStream.resolutionLabel 的分界一致
     when (resolution) {
-        ResolutionFilter.UHD_4K -> add("MinWidth" to "3800")
-        ResolutionFilter.FHD_1080 -> addAll(listOf("MinWidth" to "1900", "MaxWidth" to "3799"))
-        ResolutionFilter.HD_720 -> addAll(listOf("MinWidth" to "1260", "MaxWidth" to "1899"))
-        ResolutionFilter.SD -> add("MaxWidth" to "1259")
+        ResolutionFilter.UHD_4K -> add("Is4K" to "true")
+        ResolutionFilter.FHD_1080, ResolutionFilter.HD_720 -> addAll(listOf("IsHD" to "true", "Is4K" to "false"))
+        ResolutionFilter.SD -> add("IsHD" to "false")
         ResolutionFilter.ALL -> Unit
     }
 }.toTypedArray()

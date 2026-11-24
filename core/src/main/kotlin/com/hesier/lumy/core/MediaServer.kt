@@ -18,6 +18,10 @@ interface MediaServer {
     /** Native favorites are optional; Plex does not expose this capability. */
     val supportsFavorites: Boolean get() = false
 
+    /** Resolution filters supported for a given library type. */
+    fun supportedResolutions(libraryType: MediaType): List<ResolutionFilter> =
+        if (libraryType == MediaType.MOVIE) ResolutionFilter.entries else listOf(ResolutionFilter.ALL)
+
     suspend fun favorites(type: MediaType, offset: Int, limit: Int): Page<MediaItem> =
         throw UnsupportedOperationException("Favorites are not supported")
 

@@ -123,7 +123,7 @@ class JellyfinTest {
         assertEquals(
             listOf(
                 "SortBy" to "DateCreated,SortName", "SortOrder" to "Descending", "Filters" to "IsUnplayed",
-                "GenreIds" to "g", "MinWidth" to "1900", "MaxWidth" to "3799",
+                "GenreIds" to "g", "IsHD" to "true", "Is4K" to "false",
             ),
             q.params().toList(),
         )

@@ -53,7 +53,8 @@ class LibraryFragment : Fragment(), ItemChangeListener {
 
     /** 侧边栏据此判断当前是哪个媒体库 */
     val libraryId get() = requireArguments().getString(ARG_ID)!!
-    private val isMovieLibrary get() = requireArguments().getString(ARG_TYPE) == MediaType.MOVIE.name
+    private val libraryType get() = MediaType.valueOf(requireArguments().getString(ARG_TYPE) ?: MediaType.MOVIE.name)
+    private val supportedResolutions get() = host.server.supportedResolutions(libraryType)
     private lateinit var adapter: CardAdapter
     private var query = LibraryQuery()
     private var genres: List<FilterOption>? = null
@@ -213,7 +214,7 @@ class LibraryFragment : Fragment(), ItemChangeListener {
         row.addActionButton(R.drawable.ic_sort, "${getString(R.string.sort)}：${sortLabel(query.sort)}") { pickSort() }
         row.addActionButton(R.drawable.ic_filter, watchLabel(query.watch)) { pickWatch() }
         row.addActionButton(R.drawable.ic_filter, genres?.firstOrNull { it.id == query.genreId }?.title ?: getString(R.string.filter_any_genre)) { pickGenre() }
-        if (isMovieLibrary) {
+        if (supportedResolutions.size > 1) {
             row.addActionButton(R.drawable.ic_hd, resolutionLabel(query.resolution)) { pickResolution() }
         }
         if (hasCollections) {
@@ -267,7 +268,7 @@ class LibraryFragment : Fragment(), ItemChangeListener {
     }
 
     private fun pickResolution() {
-        val values = ResolutionFilter.entries
+        val values = supportedResolutions
         OptionsPanel(requireContext(), getString(R.string.filter_resolution), values.map { Option(resolutionLabel(it), selected = it == query.resolution) }) {
             applyQuery(query.copy(resolution = values[it]))
         }.show()
@@ -295,7 +296,7 @@ class LibraryFragment : Fragment(), ItemChangeListener {
         ResolutionFilter.ALL -> getString(R.string.filter_any_resolution)
         ResolutionFilter.UHD_4K -> "4K"
         ResolutionFilter.FHD_1080 -> "1080p"
-        ResolutionFilter.HD_720 -> "720p"
+        ResolutionFilter.HD_720 -> if (ResolutionFilter.FHD_1080 in supportedResolutions) "720p" else "HD"
         ResolutionFilter.SD -> "SD"
     }
 

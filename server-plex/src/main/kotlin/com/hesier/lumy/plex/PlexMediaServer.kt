@@ -36,6 +36,8 @@ class PlexMediaServer(
 
     private val resolver by lazy { PlexConnectionResolver(client) }
 
+    override fun supportedResolutions(libraryType: MediaType): List<ResolutionFilter> = ResolutionFilter.entries
+
     override suspend fun isReachable(): Boolean = resolver.isReachable(session)
 
     override suspend fun libraries(): List<Library> =

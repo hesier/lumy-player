@@ -39,6 +39,7 @@ class FnOsMediaServer(
 ) : MediaServer {
     override val supportsFavorites: Boolean get() = true
     override val embedsSubtitles: Boolean get() = false
+    override fun supportedResolutions(libraryType: MediaType): List<ResolutionFilter> = ResolutionFilter.entries
     private val catalogLock = Mutex()
     private val catalogs = mutableMapOf<String, Pair<Long, List<BaseItem>>>()
     private val knownSeasons = ConcurrentHashMap<String, BaseItem>()
