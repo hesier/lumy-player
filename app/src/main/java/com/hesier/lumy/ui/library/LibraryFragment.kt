@@ -14,6 +14,8 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.hesier.lumy.core.AudioCodecFilter
+import com.hesier.lumy.core.DynamicRangeFilter
 import com.hesier.lumy.core.FilterOption
 import com.hesier.lumy.core.HubStyle
 import com.hesier.lumy.core.Library
@@ -55,6 +57,8 @@ class LibraryFragment : Fragment(), ItemChangeListener {
     val libraryId get() = requireArguments().getString(ARG_ID)!!
     private val libraryType get() = MediaType.valueOf(requireArguments().getString(ARG_TYPE) ?: MediaType.MOVIE.name)
     private val supportedResolutions get() = host.server.supportedResolutions(libraryType)
+    private val supportedDynamicRanges get() = host.server.supportedDynamicRanges(libraryType)
+    private val supportedAudioCodecs get() = host.server.supportedAudioCodecs(libraryType)
     private lateinit var adapter: CardAdapter
     private var query = LibraryQuery()
     private var genres: List<FilterOption>? = null
@@ -217,6 +221,12 @@ class LibraryFragment : Fragment(), ItemChangeListener {
         if (supportedResolutions.size > 1) {
             row.addActionButton(R.drawable.ic_hd, resolutionLabel(query.resolution)) { pickResolution() }
         }
+        if (supportedDynamicRanges.size > 1) {
+            row.addActionButton(R.drawable.ic_hd, dynamicRangeLabel(query.dynamicRange)) { pickDynamicRange() }
+        }
+        if (supportedAudioCodecs.size > 1) {
+            row.addActionButton(R.drawable.ic_filter, audioCodecLabel(query.audioCodec)) { pickAudioCodec() }
+        }
         if (hasCollections) {
             row.addActionButton(R.drawable.ic_layers, getString(R.string.collections)) {
                 startActivity(ItemListActivity.libraryCollections(requireContext(), libraryId, requireArguments().getString(ARG_TITLE).orEmpty()))
@@ -274,6 +284,20 @@ class LibraryFragment : Fragment(), ItemChangeListener {
         }.show()
     }
 
+    private fun pickDynamicRange() {
+        val values = supportedDynamicRanges
+        OptionsPanel(requireContext(), getString(R.string.filter_dynamic_range), values.map { Option(dynamicRangeLabel(it), selected = it == query.dynamicRange) }) {
+            applyQuery(query.copy(dynamicRange = values[it]))
+        }.show()
+    }
+
+    private fun pickAudioCodec() {
+        val values = supportedAudioCodecs
+        OptionsPanel(requireContext(), getString(R.string.filter_audio_codec), values.map { Option(audioCodecLabel(it), selected = it == query.audioCodec) }) {
+            applyQuery(query.copy(audioCodec = values[it]))
+        }.show()
+    }
+
     private fun sortLabel(s: SortOrder) = getString(
         when (s) {
             SortOrder.TITLE -> R.string.sort_title
@@ -298,6 +322,26 @@ class LibraryFragment : Fragment(), ItemChangeListener {
         ResolutionFilter.FHD_1080 -> "1080p"
         ResolutionFilter.HD_720 -> if (ResolutionFilter.FHD_1080 in supportedResolutions) "720p" else "HD"
         ResolutionFilter.SD -> "SD"
+    }
+
+    private fun dynamicRangeLabel(d: DynamicRangeFilter) = when (d) {
+        DynamicRangeFilter.ALL -> getString(R.string.filter_any_dynamic_range)
+        DynamicRangeFilter.HDR -> "HDR"
+        DynamicRangeFilter.DOLBY_VISION -> getString(R.string.filter_dolby_vision)
+        DynamicRangeFilter.HDR10 -> "HDR10"
+        DynamicRangeFilter.HDR10_PLUS -> "HDR10+"
+        DynamicRangeFilter.HLG -> "HLG"
+    }
+
+    private fun audioCodecLabel(a: AudioCodecFilter) = when (a) {
+        AudioCodecFilter.ALL -> getString(R.string.filter_any_audio_codec)
+        AudioCodecFilter.ATMOS -> getString(R.string.filter_dolby_atmos)
+        AudioCodecFilter.TRUEHD -> "TrueHD"
+        AudioCodecFilter.EAC3 -> "EAC3 (DD+)"
+        AudioCodecFilter.DTS -> "DTS"
+        AudioCodecFilter.AC3 -> "AC3 (DD)"
+        AudioCodecFilter.FLAC -> "FLAC"
+        AudioCodecFilter.DOLBY_SURROUND -> getString(R.string.filter_dolby_surround)
     }
 
     companion object {

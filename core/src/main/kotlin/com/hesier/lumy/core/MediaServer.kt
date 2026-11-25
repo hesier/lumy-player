@@ -22,6 +22,12 @@ interface MediaServer {
     fun supportedResolutions(libraryType: MediaType): List<ResolutionFilter> =
         if (libraryType == MediaType.MOVIE) ResolutionFilter.entries else listOf(ResolutionFilter.ALL)
 
+    /** Dynamic range filters supported for a given library type. */
+    fun supportedDynamicRanges(libraryType: MediaType): List<DynamicRangeFilter> = listOf(DynamicRangeFilter.ALL)
+
+    /** Audio codec/format filters supported for a given library type. */
+    fun supportedAudioCodecs(libraryType: MediaType): List<AudioCodecFilter> = listOf(AudioCodecFilter.ALL)
+
     suspend fun favorites(type: MediaType, offset: Int, limit: Int): Page<MediaItem> =
         throw UnsupportedOperationException("Favorites are not supported")
 

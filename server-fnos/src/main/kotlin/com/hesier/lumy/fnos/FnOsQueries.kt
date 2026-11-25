@@ -1,5 +1,7 @@
 package com.hesier.lumy.fnos
 
+import com.hesier.lumy.core.AudioCodecFilter
+import com.hesier.lumy.core.DynamicRangeFilter
 import com.hesier.lumy.core.FilterOption
 import com.hesier.lumy.core.LibraryQuery
 import com.hesier.lumy.core.Page
@@ -84,6 +86,17 @@ internal class FnOsQueries(private val native: FnOsNativeClient) {
                 ResolutionFilter.FHD_1080 -> put("resolution", "1080p")
                 ResolutionFilter.HD_720 -> put("resolution", "720p")
                 ResolutionFilter.SD -> error("SD requires compatibility filtering")
+            }
+            when (query.dynamicRange) {
+                DynamicRangeFilter.DOLBY_VISION -> put("color_range", "DolbyVision")
+                DynamicRangeFilter.HDR10 -> put("color_range", "HDR10")
+                DynamicRangeFilter.ALL, DynamicRangeFilter.HDR, DynamicRangeFilter.HDR10_PLUS, DynamicRangeFilter.HLG -> Unit
+            }
+            when (query.audioCodec) {
+                AudioCodecFilter.ATMOS -> put("audio_type", "DolbyAtmos")
+                AudioCodecFilter.DTS -> put("audio_type", "DTS")
+                AudioCodecFilter.DOLBY_SURROUND -> put("audio_type", "DolbySurround")
+                AudioCodecFilter.ALL, AudioCodecFilter.TRUEHD, AudioCodecFilter.EAC3, AudioCodecFilter.AC3, AudioCodecFilter.FLAC -> Unit
             }
         })
         put("sort_column", when (query.sort) {

@@ -22,6 +22,8 @@ import com.hesier.lumy.core.PlaybackMode
 import com.hesier.lumy.core.PlaybackRequest
 import com.hesier.lumy.core.PlaybackSource
 import com.hesier.lumy.core.PlaybackState
+import com.hesier.lumy.core.AudioCodecFilter
+import com.hesier.lumy.core.DynamicRangeFilter
 import com.hesier.lumy.core.SearchScope
 import com.hesier.lumy.core.ServerSession
 import kotlinx.serialization.json.jsonPrimitive
@@ -37,6 +39,12 @@ class PlexMediaServer(
     private val resolver by lazy { PlexConnectionResolver(client) }
 
     override fun supportedResolutions(libraryType: MediaType): List<ResolutionFilter> = ResolutionFilter.entries
+
+    override fun supportedDynamicRanges(libraryType: MediaType): List<DynamicRangeFilter> =
+        listOf(DynamicRangeFilter.ALL, DynamicRangeFilter.HDR, DynamicRangeFilter.DOLBY_VISION, DynamicRangeFilter.HDR10_PLUS)
+
+    override fun supportedAudioCodecs(libraryType: MediaType): List<AudioCodecFilter> =
+        listOf(AudioCodecFilter.ALL, AudioCodecFilter.ATMOS, AudioCodecFilter.TRUEHD, AudioCodecFilter.EAC3, AudioCodecFilter.DTS, AudioCodecFilter.AC3, AudioCodecFilter.FLAC)
 
     override suspend fun isReachable(): Boolean = resolver.isReachable(session)
 
@@ -344,6 +352,21 @@ internal fun LibraryQuery.filterParams(): Array<Pair<String, String>> = buildLis
         ResolutionFilter.HD_720 -> add("resolution" to "720")
         ResolutionFilter.SD -> add("resolution" to "sd")
         ResolutionFilter.ALL -> Unit
+    }
+    when (dynamicRange) {
+        DynamicRangeFilter.HDR -> add("hdr" to "1")
+        DynamicRangeFilter.DOLBY_VISION -> add("dovi" to "1")
+        DynamicRangeFilter.HDR10_PLUS -> add("hdr10plus" to "1")
+        DynamicRangeFilter.ALL, DynamicRangeFilter.HDR10, DynamicRangeFilter.HLG -> Unit
+    }
+    when (audioCodec) {
+        AudioCodecFilter.ATMOS -> add("atmos" to "1")
+        AudioCodecFilter.TRUEHD -> add("audioCodec" to "truehd")
+        AudioCodecFilter.EAC3 -> add("audioCodec" to "eac3")
+        AudioCodecFilter.DTS -> add("audioCodec" to "dca")
+        AudioCodecFilter.AC3 -> add("audioCodec" to "ac3")
+        AudioCodecFilter.FLAC -> add("audioCodec" to "flac")
+        AudioCodecFilter.ALL, AudioCodecFilter.DOLBY_SURROUND -> Unit
     }
 }.toTypedArray()
 

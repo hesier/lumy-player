@@ -201,6 +201,13 @@
     <string name="filter_resolution">分辨率</string>
     <string name="filter_any_genre">所有类型</string>
     <string name="filter_any_resolution">所有分辨率</string>
+    <string name="filter_dynamic_range">动态范围</string>
+    <string name="filter_any_dynamic_range">所有动态范围</string>
+    <string name="filter_audio_codec">音频编码</string>
+    <string name="filter_any_audio_codec">所有音频</string>
+    <string name="filter_dolby_vision">杜比视界</string>
+    <string name="filter_dolby_atmos">杜比全景声</string>
+    <string name="filter_dolby_surround">杜比环绕声</string>
 
     <string name="mark_watched">标记为已看</string>
     <string name="mark_unwatched">标记为未看</string>

@@ -18,6 +18,8 @@ import com.hesier.lumy.core.PlaybackState
 import com.hesier.lumy.core.SearchScope
 import com.hesier.lumy.core.ServerSession
 import com.hesier.lumy.core.SortOrder
+import com.hesier.lumy.core.AudioCodecFilter
+import com.hesier.lumy.core.DynamicRangeFilter
 import com.hesier.lumy.core.ResolutionFilter
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -39,6 +41,20 @@ class FnOsMediaServer(
 ) : MediaServer {
     override val supportsFavorites: Boolean get() = true
     override val embedsSubtitles: Boolean get() = false
+
+    override fun supportedDynamicRanges(libraryType: MediaType): List<DynamicRangeFilter> =
+        if (libraryType == MediaType.MOVIE) {
+            listOf(DynamicRangeFilter.ALL, DynamicRangeFilter.DOLBY_VISION, DynamicRangeFilter.HDR10)
+        } else {
+            listOf(DynamicRangeFilter.ALL)
+        }
+
+    override fun supportedAudioCodecs(libraryType: MediaType): List<AudioCodecFilter> =
+        if (libraryType == MediaType.MOVIE) {
+            listOf(AudioCodecFilter.ALL, AudioCodecFilter.ATMOS, AudioCodecFilter.DTS, AudioCodecFilter.DOLBY_SURROUND)
+        } else {
+            listOf(AudioCodecFilter.ALL)
+        }
     private val catalogLock = Mutex()
     private val catalogs = mutableMapOf<String, Pair<Long, List<BaseItem>>>()
     private val knownSeasons = ConcurrentHashMap<String, BaseItem>()

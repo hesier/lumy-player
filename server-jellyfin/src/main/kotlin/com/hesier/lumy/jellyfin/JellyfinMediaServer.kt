@@ -1,5 +1,7 @@
 package com.hesier.lumy.jellyfin
 
+import com.hesier.lumy.core.AudioCodecFilter
+import com.hesier.lumy.core.DynamicRangeFilter
 import com.hesier.lumy.core.ExternalSubtitle
 import com.hesier.lumy.core.FilterOption
 import com.hesier.lumy.core.Hub
@@ -75,6 +77,20 @@ class JellyfinMediaServer(
             listOf(ResolutionFilter.ALL, ResolutionFilter.UHD_4K, ResolutionFilter.HD_720, ResolutionFilter.SD)
         } else {
             listOf(ResolutionFilter.ALL)
+        }
+
+    override fun supportedDynamicRanges(libraryType: MediaType): List<DynamicRangeFilter> =
+        if (kind == ServerKind.EMBY && libraryType == MediaType.MOVIE) {
+            listOf(DynamicRangeFilter.ALL, DynamicRangeFilter.DOLBY_VISION, DynamicRangeFilter.HDR10, DynamicRangeFilter.HDR10_PLUS, DynamicRangeFilter.HLG)
+        } else {
+            listOf(DynamicRangeFilter.ALL)
+        }
+
+    override fun supportedAudioCodecs(libraryType: MediaType): List<AudioCodecFilter> =
+        if (kind == ServerKind.EMBY && libraryType == MediaType.MOVIE) {
+            listOf(AudioCodecFilter.ALL, AudioCodecFilter.TRUEHD, AudioCodecFilter.EAC3, AudioCodecFilter.DTS, AudioCodecFilter.AC3, AudioCodecFilter.FLAC)
+        } else {
+            listOf(AudioCodecFilter.ALL)
         }
 
     /** 已经发过“开始播放”的会话，之后的上报走 Progress */
@@ -542,5 +558,22 @@ internal fun LibraryQuery.params(kind: ServerKind = ServerKind.JELLYFIN): Array<
         ResolutionFilter.FHD_1080, ResolutionFilter.HD_720 -> addAll(listOf("IsHD" to "true", "Is4K" to "false"))
         ResolutionFilter.SD -> add("IsHD" to "false")
         ResolutionFilter.ALL -> Unit
+    }
+    if (kind == ServerKind.EMBY) {
+        when (dynamicRange) {
+            DynamicRangeFilter.DOLBY_VISION -> add("ExtendedVideoTypes" to "DolbyVision")
+            DynamicRangeFilter.HDR10 -> add("ExtendedVideoTypes" to "Hdr10")
+            DynamicRangeFilter.HDR10_PLUS -> add("ExtendedVideoTypes" to "Hdr10Plus")
+            DynamicRangeFilter.HLG -> add("ExtendedVideoTypes" to "HyperLogGamma")
+            DynamicRangeFilter.ALL, DynamicRangeFilter.HDR -> Unit
+        }
+        when (audioCodec) {
+            AudioCodecFilter.TRUEHD -> add("AudioCodecs" to "truehd")
+            AudioCodecFilter.EAC3 -> add("AudioCodecs" to "eac3")
+            AudioCodecFilter.DTS -> add("AudioCodecs" to "dts")
+            AudioCodecFilter.AC3 -> add("AudioCodecs" to "ac3")
+            AudioCodecFilter.FLAC -> add("AudioCodecs" to "flac")
+            AudioCodecFilter.ALL, AudioCodecFilter.ATMOS, AudioCodecFilter.DOLBY_SURROUND -> Unit
+        }
     }
 }.toTypedArray()

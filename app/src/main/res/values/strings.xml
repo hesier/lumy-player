@@ -214,6 +214,13 @@
     <string name="filter_resolution">Resolution</string>
     <string name="filter_any_genre">All genres</string>
     <string name="filter_any_resolution">All resolutions</string>
+    <string name="filter_dynamic_range">Dynamic Range</string>
+    <string name="filter_any_dynamic_range">All dynamic ranges</string>
+    <string name="filter_audio_codec">Audio Codec</string>
+    <string name="filter_any_audio_codec">All audio</string>
+    <string name="filter_dolby_vision">Dolby Vision</string>
+    <string name="filter_dolby_atmos">Dolby Atmos</string>
+    <string name="filter_dolby_surround">Dolby Surround</string>
 
     <string name="mark_watched">Mark as watched</string>
     <string name="mark_unwatched">Mark as unwatched</string>

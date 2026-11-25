@@ -25,11 +25,17 @@ enum class WatchFilter { ALL, UNWATCHED, WATCHED }
 /** 分辨率筛选只对电影库有意义 */
 enum class ResolutionFilter { ALL, UHD_4K, FHD_1080, HD_720, SD }
 
+enum class DynamicRangeFilter { ALL, HDR, DOLBY_VISION, HDR10, HDR10_PLUS, HLG }
+
+enum class AudioCodecFilter { ALL, ATMOS, TRUEHD, EAC3, DTS, AC3, FLAC, DOLBY_SURROUND }
+
 data class LibraryQuery(
     val sort: SortOrder = SortOrder.TITLE,
     val watch: WatchFilter = WatchFilter.ALL,
     val genreId: String? = null,
     val resolution: ResolutionFilter = ResolutionFilter.ALL,
+    val dynamicRange: DynamicRangeFilter = DynamicRangeFilter.ALL,
+    val audioCodec: AudioCodecFilter = AudioCodecFilter.ALL,
 ) {
     val isDefault: Boolean get() = this == LibraryQuery()
 }
