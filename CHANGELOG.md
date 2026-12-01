@@ -4,6 +4,21 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release has a `## <versionName> - <date>` section here and in the Chinese changelog. The release workflow uses both sections as the GitHub release notes, so add them before tagging. Changes that are not released yet go under `## Unreleased`; rename it to the new version when you bump `versionName`.
 
+## 0.6.7 - 2026-12-01
+
+### Library filters
+
+- Added native dynamic range (HDR / Dolby Vision / HDR10 / HDR10+ / HLG) and audio codec (Dolby Atmos / TrueHD / EAC3 / DTS / AC3 / FLAC / Dolby Surround) filters where supported by Plex, Emby, and fnOS.
+- Switched Jellyfin and Emby movie resolution filters to native 4K / HD / SD queries, enabled resolution filtering for Plex TV libraries, and hid unsupported resolution filters for fnOS TV libraries.
+
+### Playback
+
+- Improved skip intro and credits prompt visibility and contrast. Standalone prompts now auto-hide after 5 seconds, stay available while playback controls are open, and dismiss when controls close.
+
+### Updates
+
+- Replaced the automatic startup update popup with non-intrusive red dot badges on the sidebar Settings icon and Settings → About. Detected updates persist across restarts and supersede older un-installed versions when newer releases arrive; selecting Check for updates opens the update panel.
+
 ## 0.6.6 - 2026-11-19
 
 ### Search and home
