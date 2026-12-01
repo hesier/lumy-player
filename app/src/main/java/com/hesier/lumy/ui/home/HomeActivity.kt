@@ -41,8 +41,6 @@ import com.hesier.lumy.ui.widget.Option
 import com.hesier.lumy.ui.widget.OptionsPanel
 import com.hesier.lumy.ui.settings.SettingsActivity
 import com.hesier.lumy.update.AppUpdater
-import com.hesier.lumy.update.UpdatePanel
-import androidx.lifecycle.withResumed
 import com.hesier.lumy.ui.widget.ItemMenu
 import com.hesier.lumy.ui.widget.KeyRepeatThrottle
 import com.hesier.lumy.ui.widget.Backdrop
@@ -59,6 +57,7 @@ class HomeActivity : ThemedActivity(), HomeHost {
         private set
 
     private val navItems = mutableListOf<NavItem>()
+    private var settingsNavItem: ItemSidebarBinding? = null
     /** 建侧边栏时的隐藏设置；从设置页回来发现变了就重建页面 */
     private var sidebarSnapshot: List<String>? = null
 
@@ -114,12 +113,21 @@ class HomeActivity : ThemedActivity(), HomeHost {
         }
     }
 
-    /** 每天最多一次；检查完时如果已经进了别的页面，等回到首页再弹 */
+    override fun onResume() {
+        super.onResume()
+        updateSettingsBadge()
+    }
+
+    /** Surface detected updates non-intrusively via a badge on Settings instead of a popup. */
     private fun checkForUpdate() {
         lifecycleScope.launch {
-            val info = AppUpdater.autoCheck() ?: return@launch
-            withResumed { UpdatePanel(this@HomeActivity, info, auto = true).show() }
+            AppUpdater.autoCheck()
+            updateSettingsBadge()
         }
+    }
+
+    private fun updateSettingsBadge() {
+        settingsNavItem?.badge?.visibility = if (AppUpdater.hasUpdateBadge) View.VISIBLE else View.GONE
     }
 
     // ---- 侧边栏 ----
@@ -138,9 +146,10 @@ class HomeActivity : ThemedActivity(), HomeHost {
         setupServerSwitch()
         addNavItem(NavTarget.Search, R.drawable.ic_search, getString(R.string.nav_search))
         addNavItem(NavTarget.Home, R.drawable.ic_home, getString(R.string.nav_home))
-        addActionItem(binding.sidebarFooter, R.drawable.ic_settings, getString(R.string.nav_settings)) {
+        settingsNavItem = addActionItem(binding.sidebarFooter, R.drawable.ic_settings, getString(R.string.nav_settings)) {
             startActivity(Intent(this, SettingsActivity::class.java))
         }
+        updateSettingsBadge()
         binding.root.viewTreeObserver.addOnGlobalFocusChangeListener { old, new ->
             val inside = new != null && new.isInside(binding.sidebar)
             // 记住内容区最后获得焦点的卡片，从侧边栏按右键时回到它
@@ -232,12 +241,13 @@ class HomeActivity : ThemedActivity(), HomeHost {
     }
 
     /** 打开新页面而不是切换内容区的项（播放列表、设置），不会处于选中状态 */
-    private fun addActionItem(parent: android.view.ViewGroup, icon: Int, label: String, onClick: () -> Unit) {
+    private fun addActionItem(parent: android.view.ViewGroup, icon: Int, label: String, onClick: () -> Unit): ItemSidebarBinding {
         val item = inflateSidebarItem(parent, icon, label)
         item.root.setOnClickListener {
             collapseSidebarOnTouch()
             onClick()
         }
+        return item
     }
 
     /** 触屏点了侧边栏里的项就收起；遥控器由焦点离开侧边栏时收起 */

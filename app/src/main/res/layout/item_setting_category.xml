@@ -1,14 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 当前分类高亮为强调色（activated），聚焦项为主文字色 -->
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="48dp"
     android:layout_marginBottom="4dp"
     android:background="@drawable/list_item_bg"
     android:focusable="true"
-    android:fontFamily="sans-serif-medium"
     android:gravity="center_vertical"
+    android:orientation="horizontal"
     android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:textColor="@color/sidebar_content"
-    android:textSize="17sp" />
+    android:paddingEnd="16dp">
+
+    <TextView
+        android:id="@+id/label"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:duplicateParentState="true"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="@color/sidebar_content"
+        android:textSize="17sp" />
+
+    <View
+        android:id="@+id/badge"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/update_dot"
+        android:translationY="-5dp"
+        android:visibility="gone" />
+</LinearLayout>

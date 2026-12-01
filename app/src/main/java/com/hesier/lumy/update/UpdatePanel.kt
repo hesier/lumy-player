@@ -23,12 +23,12 @@ import java.io.File
 
 /**
  * 右侧弹出的新版本面板：确认键下载，下载完打开系统安装界面。
- * [auto] 为启动时自动检查弹出的，多一个“忽略此版本”。返回键关闭并取消下载
+ * [allowSkip] shows the "ignore this version" action so users can dismiss the update badge.
  */
 class UpdatePanel(
     private val activity: ComponentActivity,
     private val info: UpdateInfo,
-    private val auto: Boolean,
+    private val allowSkip: Boolean,
 ) : Dialog(activity, R.style.Theme_Lumy_Panel) {
 
     private lateinit var b: ViewUpdatePanelBinding
@@ -48,7 +48,7 @@ class UpdatePanel(
         b.notes.text = AppUpdater.notes(info)
         b.primary.setText(R.string.update_now)
         b.primary.setOnClickListener { onPrimary() }
-        if (auto) {
+        if (allowSkip) {
             b.skip.visibility = View.VISIBLE
             b.skip.setOnClickListener {
                 LumyApp.instance.settings.skippedUpdate = info.versionCode

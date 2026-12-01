@@ -8,7 +8,6 @@ import android.view.LayoutInflater
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import android.widget.Toast
 import com.hesier.lumy.ui.ThemedActivity
 import com.hesier.lumy.ui.backup.BackupController
@@ -38,6 +37,7 @@ import com.hesier.lumy.data.ThemeMode
 import com.hesier.lumy.data.VideoScale
 import com.hesier.lumy.databinding.ActivitySettingsBinding
 import com.hesier.lumy.databinding.ItemSettingBinding
+import com.hesier.lumy.databinding.ItemSettingCategoryBinding
 import com.hesier.lumy.core.ServerKind
 import com.hesier.lumy.data.SavedServer
 import com.hesier.lumy.ui.detail
@@ -59,13 +59,14 @@ import com.hesier.lumy.ui.player.formatDelay
 class SettingsActivity : ThemedActivity() {
 
     internal data class Row(val label: String, val value: String, val detail: String? = null, val icon: Int? = null,
-        val detailMaxLines: Int = 2, val avatarUrl: String? = null, val onClick: () -> Unit)
+        val detailMaxLines: Int = 2, val avatarUrl: String? = null, val badge: Boolean = false, val onClick: () -> Unit)
 
     private lateinit var binding: ActivitySettingsBinding
     private val app get() = LumyApp.instance
     private val settings: Settings get() = app.settings
     private val adapter = Adapter()
     private val categoryAdapter = CategoryAdapter()
+    private var aboutBadgeShown = false
     /** 每个分类的条目，下标对应 [CATEGORIES] */
     private var sections: List<List<Row>> = emptyList()
     private var category = 0
@@ -85,6 +86,7 @@ class SettingsActivity : ThemedActivity() {
         setContentView(binding.root)
         binding.categories.layoutManager = LinearLayoutManager(this)
         binding.categories.setHasFixedSize(true)
+        binding.categories.itemAnimator = null
         binding.categories.adapter = categoryAdapter
         binding.categories.keepVerticalFocus = true
         // 从右侧按左键回到当前分类，而不是几何上最近的那一项
@@ -367,7 +369,7 @@ class SettingsActivity : ThemedActivity() {
             },
             listOf(
                 Row(getString(R.string.settings_version), BuildConfig.VERSION_NAME) {},
-                Row(getString(R.string.update_check), updateStatus(), getString(R.string.update_check_detail)) { checkForUpdate() },
+                Row(getString(R.string.update_check), updateStatus(), getString(R.string.update_check_detail), badge = AppUpdater.hasUpdateBadge) { openOrCheckForUpdate() },
                 Row(getString(R.string.update_auto_check), onOff(settings.autoCheckUpdates), getString(R.string.update_auto_check_detail)) {
                     settings.autoCheckUpdates = !settings.autoCheckUpdates
                     render()
@@ -390,6 +392,11 @@ class SettingsActivity : ThemedActivity() {
                 Row(getString(R.string.device_info), "", getString(R.string.device_info_detail)) { showDeviceInfo() },
             ),
         )
+        val hasAboutBadge = AppUpdater.hasUpdateBadge
+        if (hasAboutBadge != aboutBadgeShown) {
+            aboutBadgeShown = hasAboutBadge
+            categoryAdapter.notifyItemChanged(ABOUT_CATEGORY)
+        }
         showRows()
     }
 
@@ -509,6 +516,15 @@ class SettingsActivity : ThemedActivity() {
         else -> AppUpdater.available?.let { getString(R.string.update_available_short, it.versionName) }.orEmpty()
     }
 
+    private fun openOrCheckForUpdate() {
+        val pending = AppUpdater.pendingUpdate
+        if (pending != null) {
+            UpdatePanel(this, pending, allowSkip = true).apply { setOnDismissListener { render() } }.show()
+            return
+        }
+        checkForUpdate()
+    }
+
     private fun checkForUpdate() {
         if (checkingUpdate) return
         checkingUpdate = true
@@ -519,7 +535,8 @@ class SettingsActivity : ThemedActivity() {
             render()
             result.onSuccess { info ->
                 if (info == null) Toast.makeText(this@SettingsActivity, R.string.update_up_to_date, Toast.LENGTH_SHORT).show()
-                else UpdatePanel(this@SettingsActivity, info, auto = false).apply { setOnDismissListener { render() } }.show()
+                else UpdatePanel(this@SettingsActivity, info, allowSkip = info.versionCode != settings.skippedUpdate)
+                    .apply { setOnDismissListener { render() } }.show()
             }.onFailure { e ->
                 val hint = if (settings.useUpdateMirror) "" else "\n" + getString(R.string.update_mirror_hint)
                 Toast.makeText(this@SettingsActivity, getString(R.string.update_check_failed, e.readableMessage()) + hint, Toast.LENGTH_LONG).show()
@@ -640,30 +657,34 @@ class SettingsActivity : ThemedActivity() {
         override fun onBindViewHolder(holder: ItemHolder, position: Int) = holder.bind(rows[position])
     }
 
-    private inner class CategoryAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private inner class CategoryAdapter : RecyclerView.Adapter<CategoryHolder>() {
         override fun getItemCount() = CATEGORIES.size
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_setting_category, parent, false)
-            val holder = object : RecyclerView.ViewHolder(view) {}
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CategoryHolder {
+            val b = ItemSettingCategoryBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+            val holder = CategoryHolder(b)
             // 上下移动即切换右侧内容，不用按确认
-            view.setOnFocusChangeListener { _, hasFocus -> if (hasFocus && focusRestored) selectCategory(holder.bindingAdapterPosition) }
+            b.root.setOnFocusChangeListener { _, hasFocus -> if (hasFocus && focusRestored) selectCategory(holder.bindingAdapterPosition) }
             // 遥控器按确认进入右侧；触屏点击不会移动焦点，上面的焦点监听不触发，要在这里切换分类
-            view.setOnClickListener {
-                if (view.isInTouchMode) selectCategory(holder.bindingAdapterPosition) else binding.list.requestFocus()
+            b.root.setOnClickListener {
+                if (b.root.isInTouchMode) selectCategory(holder.bindingAdapterPosition) else binding.list.requestFocus()
             }
             return holder
         }
 
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            (holder.itemView as TextView).setText(CATEGORIES[position])
+        override fun onBindViewHolder(holder: CategoryHolder, position: Int) {
+            holder.b.label.setText(CATEGORIES[position])
+            holder.b.badge.visibility = if (position == ABOUT_CATEGORY && AppUpdater.hasUpdateBadge) View.VISIBLE else View.GONE
             holder.itemView.isActivated = position == category
         }
     }
 
+    private class CategoryHolder(val b: ItemSettingCategoryBinding) : RecyclerView.ViewHolder(b.root)
+
     private class ItemHolder(private val b: ItemSettingBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(row: Row) {
             b.label.text = row.label
+            b.badge.visibility = if (row.badge) View.VISIBLE else View.GONE
             b.value.text = row.value
             b.detail.text = row.detail
             b.detail.maxLines = row.detailMaxLines
@@ -682,7 +703,8 @@ class SettingsActivity : ThemedActivity() {
 
     private fun Row.hasSameContent(other: Row): Boolean =
         label == other.label && value == other.value && detail == other.detail &&
-            icon == other.icon && detailMaxLines == other.detailMaxLines && avatarUrl == other.avatarUrl
+            icon == other.icon && detailMaxLines == other.detailMaxLines && avatarUrl == other.avatarUrl &&
+            badge == other.badge
 
     private companion object {
         const val MAX_RECYCLED_SETTING_ROWS = 16
@@ -700,6 +722,7 @@ class SettingsActivity : ThemedActivity() {
             R.string.settings_section_servers,
             R.string.settings_section_about,
         )
+        val ABOUT_CATEGORY = CATEGORIES.lastIndex
         val AUDIO_LANGUAGES = listOf(
             TrackLanguage.ZH to R.string.lang_mandarin,
             TrackLanguage.YUE to R.string.lang_cantonese,

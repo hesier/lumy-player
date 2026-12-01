@@ -35,17 +35,34 @@ object AppUpdater {
     private val app get() = LumyApp.instance
     private val client by lazy { UpdateClient(app.plex.http, REPO) }
 
-    /** 最近一次检查到的新版本，设置页显示用 */
-    var available: UpdateInfo? = null
-        private set
+    /** Latest detected update newer than the installed build, persisted across restarts. */
+    val available: UpdateInfo?
+        get() {
+            val raw = app.settings.availableUpdate ?: return null
+            val info = runCatching { UpdateInfo.fromJson(raw) }.getOrNull()
+            if (info == null || info.versionCode <= BuildConfig.VERSION_CODE) {
+                app.settings.availableUpdate = null
+                return null
+            }
+            return info
+        }
+
+    /** Un-skipped update that should be surfaced via non-intrusive badges. */
+    val pendingUpdate: UpdateInfo?
+        get() = available?.takeIf { it.versionCode != app.settings.skippedUpdate }
+
+    val hasUpdateBadge: Boolean
+        get() = pendingUpdate != null
 
     /** 有新版本时返回它；已是最新时顺便清掉之前下载的安装包 */
     suspend fun check(): UpdateInfo? {
         val info = client.latest(app.settings.updateMirror)
         app.settings.lastUpdateCheck = System.currentTimeMillis()
-        available = info.takeIf { it.versionCode > BuildConfig.VERSION_CODE }
-        if (available == null) withContext(Dispatchers.IO) { updateDir().deleteRecursively() }
-        return available
+        val newer = info.takeIf { it.versionCode > BuildConfig.VERSION_CODE }
+        // Always replace cached info so newer releases supersede an older un-installed update.
+        app.settings.availableUpdate = newer?.toJson()
+        if (newer == null) withContext(Dispatchers.IO) { updateDir().deleteRecursively() }
+        return newer
     }
 
     /**
@@ -56,9 +73,9 @@ object AppUpdater {
         val settings = app.settings
         if (BuildConfig.DEBUG || !settings.autoCheckUpdates) return null
         // 用 abs：系统时间被往回调过时也能重新检查
-        if (abs(System.currentTimeMillis() - settings.lastUpdateCheck) < CHECK_INTERVAL_MS) return null
-        val info = attempt { check() }.getOrNull() ?: return null
-        return info.takeIf { it.versionCode != settings.skippedUpdate }
+        if (abs(System.currentTimeMillis() - settings.lastUpdateCheck) < CHECK_INTERVAL_MS) return pendingUpdate
+        attempt { check() }
+        return pendingUpdate
     }
 
     suspend fun download(info: UpdateInfo, onProgress: (Long, Long) -> Unit): File =

@@ -264,6 +264,13 @@ class Settings(context: Context) {
         get() = prefs.getInt("skipped_update", 0)
         set(v) = prefs.edit().putInt("skipped_update", v).apply()
 
+    /** Persisted UpdateInfo JSON for the latest detected update so badges survive restarts. */
+    var availableUpdate: String?
+        get() = prefs.getString("available_update", null)?.takeIf { it.isNotBlank() }
+        set(v) = prefs.edit().apply {
+            if (v.isNullOrBlank()) remove("available_update") else putString("available_update", v)
+        }.apply()
+
     /** github.com 很慢或打不开时，版本信息和 APK 都通过 [updateMirrorUrl] 下载 */
     var useUpdateMirror: Boolean
         get() = prefs.getBoolean("use_update_mirror", false)

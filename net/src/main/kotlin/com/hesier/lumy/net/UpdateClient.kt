@@ -29,7 +29,15 @@ data class UpdateInfo(
     val sha256: String,
     /** 更新说明，键是 en / zh */
     val notes: Map<String, String> = emptyMap(),
-)
+) {
+    fun toJson(): String = json.encodeToString(serializer(), this)
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        fun fromJson(raw: String): UpdateInfo = json.decodeFromString(serializer(), raw)
+    }
+}
 
 /** 下载的文件大小或校验和对不上（镜像返回了错误页面、文件被截断或篡改） */
 class UpdateChecksumException(message: String) : IOException(message)
