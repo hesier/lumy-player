@@ -1,5 +1,6 @@
 package com.hesier.lumy.net
 
+import okio.ByteString.Companion.toByteString
 import java.io.Closeable
 import java.io.InputStream
 import java.io.IOException
@@ -30,8 +31,8 @@ class PhoneInputServer(
     /** An absent ProxyInput keeps the TV setting. A null config explicitly turns the proxy off. */
     class ProxyInput(val config: NetworkProxyConfig?)
 
-    private val token = ByteArray(24).also { SecureRandom().nextBytes(it) }
-        .joinToString("") { "%02x".format(it.toInt() and 255) }
+    private val token = ByteArray(9).also { SecureRandom().nextBytes(it) }
+        .toByteString().base64Url()
     private val listener = ServerSocket(0, 4, address).apply { soTimeout = 1000 }
     private val origin = "http://${address.hostAddress}:${listener.localPort}"
     val url: String = "$origin/#$token"

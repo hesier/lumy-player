@@ -42,11 +42,13 @@ class PhoneInputServerTest {
     }
 
     @Test fun `page is local and not cacheable`() = server().use { s ->
+        val token = URI(s.url).fragment
+        assertTrue(token.matches(Regex("[A-Za-z0-9_-]{12}")))
         val response = request(s, method = "GET", path = "/")
         assertTrue(response.startsWith("HTTP/1.1 200"))
         assertTrue(response.contains("Cache-Control: no-store"))
         assertTrue(response.endsWith("<html>local page</html>"))
-        assertFalse(response.contains(URI(s.url).fragment))
+        assertFalse(response.contains(token))
     }
 
     @Test fun `credentials preserve unicode punctuation whitespace and empty passwords`() = server().use { s ->
