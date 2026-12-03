@@ -4,6 +4,17 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release has a `## <versionName> - <date>` section here and in the Chinese changelog. The release workflow uses both sections as the GitHub release notes, so add them before tagging. Changes that are not released yet go under `## Unreleased`; rename it to the new version when you bump `versionName`.
 
+## 0.6.8 - 2026-12-03
+
+### Server proxies
+
+- Set up an HTTP, HTTPS, or SOCKS5 proxy with optional username and password authentication for each Plex, Jellyfin, Emby, or fnOS server. The proxy is used for sign-in, playback, artwork, subtitles, and danmaku from that server.
+- Open **Proxy** on the sign-in screen to configure it, or select a saved server under **Settings → Servers** to edit and test its proxy. You can turn the proxy off and keep its settings for later.
+
+### Phone setup
+
+- When adding Jellyfin, Emby, or fnOS, scan the QR code to enter the server and proxy details on your phone, then select **Connect** on the TV. The QR code is now less dense and easier to scan.
+
 ## 0.6.7 - 2026-12-01
 
 ### Library filters
