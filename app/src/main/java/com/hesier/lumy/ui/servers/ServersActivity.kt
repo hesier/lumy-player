@@ -19,6 +19,7 @@ import com.hesier.lumy.databinding.ActivityServersBinding
 import com.hesier.lumy.databinding.ItemServerBinding
 import com.hesier.lumy.ui.home.HomeActivity
 import com.hesier.lumy.ui.login.LoginActivity
+import com.hesier.lumy.ui.login.ServerProxyDraft
 import com.hesier.lumy.ui.widget.attempt
 import com.hesier.lumy.ui.widget.readableMessage
 import kotlinx.coroutines.launch
@@ -30,8 +31,14 @@ class ServersActivity : ThemedActivity() {
     private val adapter = ServerAdapter(::connect)
     private var connecting = false
 
+    private var proxyDraft: ServerProxyDraft? = null
+    private val loginNetwork get() = ServerProxyDraft.network(proxyDraft, intent.getStringExtra(EXTRA_REPLACE_ID))
+    private val plexAccount get() = loginNetwork?.plexAccount ?: app.plexAccount
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        proxyDraft = ServerProxyDraft.resolve(this)
+        if (isFinishing) return
         val entry = intent.getStringExtra(EXTRA_REPLACE_ID)?.let { id -> app.store.servers.firstOrNull { it.id == id } }
         if (entry != null && !intent.hasExtra("plex_home_account_token") &&
             (entry.id != app.currentEntry?.id || app.needsPlexHomeSelection(entry))) {
@@ -56,7 +63,7 @@ class ServersActivity : ThemedActivity() {
         binding.status.visibility = View.GONE
         binding.retry.visibility = View.GONE
         lifecycleScope.launch {
-            val result = attempt { app.plexAccount.servers(token) }
+            val result = attempt { plexAccount.servers(token) }
             binding.progress.visibility = View.GONE
             val servers = result.getOrElse {
                 // 账号 token 失效（在 plex.tv 上退出了这台设备），重新登录
@@ -81,7 +88,7 @@ class ServersActivity : ThemedActivity() {
         showStatus(getString(R.string.servers_connecting, resource.name), retry = false)
         binding.progress.visibility = View.VISIBLE
         lifecycleScope.launch {
-            val session = attempt { app.plexResolver.resolve(resource) }.getOrNull()
+            val session = attempt { (loginNetwork?.plexResolver ?: app.plexResolver).resolve(resource) }.getOrNull()
             connecting = false
             binding.progress.visibility = View.GONE
             if (session == null) {
@@ -94,8 +101,8 @@ class ServersActivity : ThemedActivity() {
                 PlexHomeIdentity(account, intent.getStringExtra("plex_home_user_id") ?: return@let null,
                     intent.getStringExtra("plex_home_user_name").orEmpty(), intent.getStringExtra("plex_home_user_thumb"))
             } ?: replaceId?.let { id -> app.store.servers.firstOrNull { it.id == id && it.accountToken == token }?.plexHome }
-            if (replaceId != null) app.replaceServer(replaceId, session, token, home)
-            else app.addServer(session, accountToken = token, userName = home?.userName, plexHome = home)
+            if (replaceId != null) app.replaceServerWithProxy(replaceId, session, token, home, proxyDraft)
+            else app.addServerWithProxy(session, accountToken = token, userName = home?.userName, plexHome = home, proxyDraft = proxyDraft)
             if (intent.hasExtra("plex_home_account_token")) app.currentEntry?.let { app.unlockPlexHome(it.id) }
             HomeActivity.restart(this@ServersActivity)
             finish()
@@ -122,7 +129,8 @@ class ServersActivity : ThemedActivity() {
 
     /** 换账号 / 账号失效重新登录：带上要替换的那一项，登录后不会多出一台重复的服务器 */
     private fun otherAccount() {
-        startActivity(LoginActivity.intent(this, intent.getStringExtra(EXTRA_PREFERRED_ID), intent.getStringExtra(EXTRA_REPLACE_ID)))
+        startActivity(ServerProxyDraft.transfer(intent, LoginActivity.intent(this,
+            intent.getStringExtra(EXTRA_PREFERRED_ID), intent.getStringExtra(EXTRA_REPLACE_ID))))
         finish()
     }
 

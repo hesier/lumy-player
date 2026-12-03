@@ -101,6 +101,7 @@ class PgsInstrumentation : Instrumentation() {
             featureCheck?.let { feature ->
                 waitForIdleSync()
                 val message = when (feature) {
+                    "server-proxy" -> com.hesier.lumy.ui.servers.ServerProxyTest(this).runAll()
                     "diagnostics" -> com.hesier.lumy.ui.diagnostics.DiagnosticExportTest(this).runAll()
                     "search" -> com.hesier.lumy.ui.search.SearchResultsNavigationTest(this).runAll()
                     "playback" -> PlaybackFeaturesTest(this).runAll()

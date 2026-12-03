@@ -3,6 +3,8 @@ package com.hesier.lumy.data
 import android.content.Context
 import com.hesier.lumy.core.SubtitleRule
 import com.hesier.lumy.core.TrackLanguage
+import com.hesier.lumy.net.HttpProxyAddress
+import com.hesier.lumy.net.ProxyType
 import java.util.Locale
 
 enum class SkipMode { OFF, BUTTON, AUTO }
@@ -27,6 +29,31 @@ enum class AppLanguage(val locale: Locale?) {
 /** 用户偏好设置，播放器每次起播时读取 */
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    internal val recentServerProxy: RecentServerProxy?
+        get() {
+            val address = prefs.getString("recent_server_proxy_address", null)
+                ?.let(HttpProxyAddress::parse) ?: return null
+            val storedType = prefs.getString("recent_server_proxy_type", null)
+            val type = ProxyType.entries.firstOrNull { it.name == storedType } ?: ProxyType.HTTP
+            return RecentServerProxy(type, address)
+        }
+
+    internal fun serverProxy(id: String): ServerProxy {
+        val stored = prefs.getString("network_proxy:$id", null) ?: return ServerProxy()
+        val config = decodeNetworkProxy(stored)
+        val enabled = config != null && org.json.JSONObject(stored).optBoolean("enabled", true)
+        return ServerProxy(enabled, config)
+    }
+
+    internal fun setServerProxy(id: String, policy: ServerProxy) {
+        val editor = prefs.edit().putString("network_proxy:$id", policy.config?.let { policy.encode() })
+        policy.activeConfig?.let {
+            editor.putString("recent_server_proxy_address", it.address.authority)
+                .putString("recent_server_proxy_type", it.type.name)
+        }
+        editor.apply()
+    }
+
     var plexHomeAutoSignIn: Boolean
         get() = prefs.getBoolean("plex_home_auto_sign_in", true)
         set(value) = prefs.edit().putBoolean("plex_home_auto_sign_in", value).apply()
@@ -144,7 +171,8 @@ class Settings(context: Context) {
     /** 删除服务器时一起清掉 */
     fun forgetServer(serverId: String) =
         prefs.edit().remove("hidden_sidebar:$serverId").remove("sidebar_order:$serverId")
-            .remove("allow_transcode:$serverId").remove("bandwidth_mbps:$serverId").apply()
+            .remove("allow_transcode:$serverId").remove("bandwidth_mbps:$serverId")
+            .remove("network_proxy:$serverId").apply()
 
     /** 旧版本只有一台服务器，侧边栏设置没有按服务器区分，归到升级后的那台 */
     fun migrateSidebar(serverId: String) {

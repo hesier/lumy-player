@@ -60,6 +60,49 @@ class PhoneInputServerTest {
         assertTrue(runCatching { request(s) }.isFailure)
     }
 
+    @Test fun `all supported proxy protocols preserve authentication in the submission only`() {
+        for (type in ProxyType.entries) {
+            server().use { s ->
+                val response = request(s, body = "address=example.com&username=user" +
+                    "&proxy_mode=${type.name}&proxy_host=%5B%3A%3A1%5D&proxy_port=7890" +
+                    "&proxy_auth=on&proxy_username=proxy-user&proxy_password=secret%2Bvalue")
+                assertTrue(response.startsWith("HTTP/1.1 200"))
+                val config = checkNotNull(received.poll(2, TimeUnit.SECONDS)?.proxy?.config)
+                assertEquals(type, config.type)
+                assertEquals("[::1]:7890", config.address.authority)
+                assertEquals("proxy-user", config.username)
+                assertEquals("secret+value", config.password)
+                assertFalse(response.contains("secret"))
+            }
+        }
+    }
+
+    @Test fun `off is distinct from keeping the TV proxy setting`() = server().use { s ->
+        assertTrue(request(s, body = "address=example.com&username=user&proxy_mode=off").startsWith("HTTP/1.1 200"))
+        val proxy = checkNotNull(received.poll(2, TimeUnit.SECONDS)?.proxy)
+        assertNull(proxy.config)
+    }
+
+    @Test fun `invalid proxy configuration can be corrected with the same QR code`() = server().use { s ->
+        val login = "address=example.com&username=user"
+        val proxy = "&proxy_mode=HTTPS&proxy_host=proxy.example"
+        for (suffix in listOf(
+            "&proxy_mode=FTP",
+            proxy + "&proxy_port=65536",
+            "&proxy_mode=HTTP&proxy_host=http%3A%2F%2Fproxy.example&proxy_port=80",
+            proxy + "&proxy_port=7890&proxy_auth=on&proxy_username=user",
+            proxy + "&proxy_port=7890&proxy_auth=on&proxy_username=bad%3Auser&proxy_password=password",
+        )) {
+            assertTrue(request(s, body = login + suffix).startsWith("HTTP/1.1 400"))
+        }
+        assertTrue(received.isEmpty())
+        assertTrue(request(s, body = login + proxy + "&proxy_port=7890").startsWith("HTTP/1.1 200"))
+        val config = checkNotNull(received.poll(2, TimeUnit.SECONDS)?.proxy?.config)
+        assertEquals("proxy.example:7890", config.address.authority)
+        assertNull(config.username)
+        assertNull(config.password)
+    }
+
     @Test fun `wrong token and foreign or absent origins cannot submit`() = server().use { s ->
         assertTrue(request(s, token = "wrong").startsWith("HTTP/1.1 403"))
         assertTrue(request(s, origin = "https://attacker.example").startsWith("HTTP/1.1 403"))

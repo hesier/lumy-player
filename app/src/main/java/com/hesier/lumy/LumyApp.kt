@@ -28,11 +28,15 @@ import com.hesier.lumy.data.AppLanguage
 import com.hesier.lumy.data.PlexHomeIdentity
 import com.hesier.lumy.data.SavedServer
 import com.hesier.lumy.data.SessionStore
+import com.hesier.lumy.ui.login.ServerProxyDraft
+import com.hesier.lumy.ui.widget.ARTWORK_SERVER_HEADER
 import com.hesier.lumy.util.DebugLog
 import com.hesier.lumy.util.withLegacyTls
+import com.hesier.lumy.data.ServerProxy
 import com.hesier.lumy.data.Settings
 import com.hesier.lumy.data.TrackMemory
 import com.hesier.lumy.data.backup.BackupStore
+import com.hesier.lumy.net.NetworkProxyRouting
 import com.hesier.lumy.tv.WatchNextManager
 import coil.ImageLoader
 import coil.ImageLoaderFactory
@@ -46,10 +50,14 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.Cache
+import okhttp3.Call
+import okhttp3.OkHttpClient
 import java.io.File
 import java.io.IOException
+import java.util.Collections
 import java.util.Locale
 import java.util.UUID
+import java.util.WeakHashMap
 
 class LumyApp : Application(), ImageLoaderFactory {
 
@@ -71,6 +79,11 @@ class LumyApp : Application(), ImageLoaderFactory {
     val fnosConnector by lazy { FnOsConnector(fnos) }
 
     private var server: MediaServer? = null
+    private var cachedServerId: String? = null
+    @Volatile internal var serverProxyDraft: ServerProxyDraft? = null
+    private val artworkScopes = Collections.synchronizedMap(WeakHashMap<MediaServer, String>())
+    private val serverNetworks = mutableMapOf<String, ServerNetwork>()
+    private lateinit var baseHttp: OkHttpClient
 
     /** 不随页面销毁的协程作用域，用于退出播放时的最后一次进度上报 */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -103,6 +116,7 @@ class LumyApp : Application(), ImageLoaderFactory {
         store = SessionStore(this)
         settings = Settings(this)
         trackMemory = TrackMemory(this)
+        baseHttp = PlexClient.defaultHttpClient().withLegacyTls(this)
         plex = PlexClient(
             PlexClientInfo(
                 product = getString(R.string.app_name),
@@ -112,7 +126,7 @@ class LumyApp : Application(), ImageLoaderFactory {
                 device = Build.MODEL,
                 language = uiLocale().toLanguageTag(),
             ),
-            http = PlexClient.defaultHttpClient().withLegacyTls(this),
+            http = baseHttp,
         )
         // 和 Plex 共用连接池
         jellyfin = JellyfinClient(
@@ -140,14 +154,44 @@ class LumyApp : Application(), ImageLoaderFactory {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // 跟随系统时，系统改了语言 Plex 的行标题也要跟着变
-        plex.language = uiLocale().toLanguageTag()
+        syncPlexLanguage()
     }
 
     /** 页面由 ThemedActivity 重建；这里同步 Plex 请求头（Plex 首页的行标题由服务端按它翻译） */
     fun setLanguage(language: AppLanguage) {
         settings.language = language
-        plex.language = uiLocale().toLanguageTag()
+        syncPlexLanguage()
     }
+
+    private fun syncPlexLanguage() {
+        val language = uiLocale().toLanguageTag()
+        plex.language = language
+        synchronized(serverNetworks) { serverNetworks.values.forEach { it.plex.language = language } }
+        serverProxyDraft?.network?.plex?.language = language
+    }
+
+    internal fun createServerNetwork(policy: ServerProxy): ServerNetwork? {
+        val config = policy.activeConfig ?: return null
+        val routing = NetworkProxyRouting(config, system = null)
+        return ServerNetwork(this, baseHttp, routing)
+    }
+
+    internal fun serverNetwork(id: String?): ServerNetwork? {
+        if (id == null) return null
+        return synchronized(serverNetworks) {
+            serverNetworks[id] ?: createServerNetwork(settings.serverProxy(id))?.also { serverNetworks[id] = it }
+        }
+    }
+
+    internal fun setServerProxy(id: String, policy: ServerProxy) {
+        synchronized(serverNetworks) {
+            settings.setServerProxy(id, policy)
+            serverNetworks.remove(id)?.http?.connectionPool?.evictAll()
+        }
+        if (currentEntry?.id == id) server = null
+    }
+
+    internal fun serverHttp(entry: SavedServer?): OkHttpClient = serverNetwork(entry?.id)?.http ?: plex.http
 
     /** 界面实际使用的语言 */
     fun uiLocale(): Locale = settings.language.locale ?: systemLocale()
@@ -184,22 +228,41 @@ class LumyApp : Application(), ImageLoaderFactory {
 
     /** 当前连接的服务器；还没添加服务器时返回 null */
     fun currentServer(): MediaServer? {
-        val session = store.current?.session ?: return null
-        server?.let { if (it.session == session) return it }
-        return createServer(session).also { server = it }
+        val entry = store.current ?: return null
+        server?.let { if (cachedServerId == entry.id && it.session == entry.session) return it }
+        cachedServerId = entry.id
+        return createServer(entry).also { server = it }
     }
 
     /** 添加一台服务器并切换过去；同一台服务器重复添加也是新的一项 */
-    fun addServer(session: ServerSession, accountToken: String? = null, userName: String? = null, customName: String? = null, plexHome: PlexHomeIdentity? = null) {
+    fun addServer(session: ServerSession, accountToken: String? = null, userName: String? = null,
+        customName: String? = null, plexHome: PlexHomeIdentity? = null) =
+        addServerWithProxy(session, accountToken, userName, customName, plexHome)
+
+    internal fun addServerWithProxy(session: ServerSession, accountToken: String? = null, userName: String? = null,
+        customName: String? = null, plexHome: PlexHomeIdentity? = null, proxyDraft: ServerProxyDraft? = null) {
         val saved = SavedServer(UUID.randomUUID().toString(), session, accountToken, userName, customName?.trim()?.takeIf { it.isNotEmpty() }, plexHome)
+        if (proxyDraft != null) {
+            setServerProxy(saved.id, proxyDraft.policy)
+            if (serverProxyDraft === proxyDraft) serverProxyDraft = null
+        }
         store.add(saved)
         switchTo(saved.id)
         if (plexHome != null) unlockPlexHome(saved.id)
     }
 
     /** 把已有的一项换成新的连接（重新选择 Plex 服务器、地址变了），侧边栏设置跟着 id 保留 */
-    fun replaceServer(id: String, session: ServerSession, accountToken: String?, plexHome: PlexHomeIdentity? = null) {
-        val entry = store.servers.firstOrNull { it.id == id } ?: return addServer(session, accountToken, plexHome = plexHome)
+    fun replaceServer(id: String, session: ServerSession, accountToken: String?, plexHome: PlexHomeIdentity? = null) =
+        replaceServerWithProxy(id, session, accountToken, plexHome)
+
+    internal fun replaceServerWithProxy(id: String, session: ServerSession, accountToken: String?,
+        plexHome: PlexHomeIdentity?, proxyDraft: ServerProxyDraft? = null) {
+        val entry = store.servers.firstOrNull { it.id == id }
+            ?: return addServerWithProxy(session, accountToken, plexHome = plexHome, proxyDraft = proxyDraft)
+        if (proxyDraft != null) {
+            setServerProxy(id, proxyDraft.policy)
+            if (serverProxyDraft === proxyDraft) serverProxyDraft = null
+        }
         if (currentEntry?.id == id && (entry.session != session || entry.plexHome?.userId != plexHome?.userId)) WatchNextManager.onServerChanged(this)
         store.update(entry.copy(session = session, accountToken = accountToken ?: entry.accountToken,
             userName = plexHome?.userName, plexHome = plexHome))
@@ -233,7 +296,10 @@ class LumyApp : Application(), ImageLoaderFactory {
             requireHomeSelection = true
             WatchNextManager.onServerChanged(this)
         }
-        settings.forgetServer(id)
+        synchronized(serverNetworks) {
+            serverNetworks.remove(id)?.http?.connectionPool?.evictAll()
+            settings.forgetServer(id)
+        }
         trackMemory.forgetServer(id)
         server = null
     }
@@ -252,9 +318,10 @@ class LumyApp : Application(), ImageLoaderFactory {
         if (current.isReachable()) return true
         if (entry.kind != ServerKind.PLEX) return false
         val token = entry.accountToken ?: return false
-        val resource = runCatching { plexAccount.servers(token) }.getOrNull()
+        val network = serverNetwork(entry.id)
+        val resource = runCatching { (network?.plexAccount ?: plexAccount).servers(token) }.getOrNull()
             ?.firstOrNull { it.clientIdentifier == entry.session.serverId } ?: return false
-        val fresh = runCatching { plexResolver.resolve(resource) }.getOrNull() ?: return false
+        val fresh = runCatching { (network?.plexResolver ?: plexResolver).resolve(resource) }.getOrNull() ?: return false
         if (store.current != entry) return false
         store.update(entry.copy(session = fresh))
         server = null
@@ -272,9 +339,10 @@ class LumyApp : Application(), ImageLoaderFactory {
         if (entry.kind != ServerKind.PLEX) return false
         val session = entry.session
         val token = entry.accountToken ?: return false
-        val resource = runCatching { plexAccount.servers(token) }.getOrNull()
+        val network = serverNetwork(entry.id)
+        val resource = runCatching { (network?.plexAccount ?: plexAccount).servers(token) }.getOrNull()
             ?.firstOrNull { it.clientIdentifier == session.serverId } ?: return false
-        val best = runCatching { plexResolver.resolve(resource) }.getOrNull() ?: return false
+        val best = runCatching { (network?.plexResolver ?: plexResolver).resolve(resource) }.getOrNull() ?: return false
         if (best == session) return false
         DebugLog.i("LumyConn", "switch ${session.baseUrl} -> ${best.baseUrl}")
         if (store.current != entry) return false
@@ -294,19 +362,43 @@ class LumyApp : Application(), ImageLoaderFactory {
         }
     }
 
-    private fun createServer(session: ServerSession): MediaServer = when (session.kind) {
-        ServerKind.PLEX -> PlexMediaServer(session, plex)
-        ServerKind.JELLYFIN, ServerKind.EMBY -> JellyfinMediaServer(session, jellyfin)
-        ServerKind.FNOS -> FnOsMediaServer(session, fnos)
+    internal suspend fun testServerProxy(entry: SavedServer, policy: ServerProxy): Boolean {
+        val network = createServerNetwork(policy) ?: return false
+        return try {
+            createServer(entry, network).isReachable()
+        } finally {
+            network.http.connectionPool.evictAll()
+        }
     }
 
+    private fun createServer(entry: SavedServer, network: ServerNetwork? = serverNetwork(entry.id)): MediaServer {
+        val session = entry.session
+        return when (session.kind) {
+            ServerKind.PLEX -> PlexMediaServer(session, network?.plex ?: plex)
+            ServerKind.JELLYFIN, ServerKind.EMBY -> JellyfinMediaServer(session, network?.jellyfin ?: jellyfin)
+            ServerKind.FNOS -> FnOsMediaServer(session, network?.fnos ?: fnos)
+        }.also { artworkScopes[it] = entry.id }
+    }
+
+    internal fun artworkServerId(server: MediaServer): String? = artworkScopes[server]
+
+    private val imageCache by lazy { Cache(File(cacheDir, "images"), 150L * 1024 * 1024) }
+
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
-        .okHttpClient {
-            plex.http.newBuilder()
-                .cache(Cache(File(cacheDir, "images"), 150L * 1024 * 1024))
-                .addNetworkInterceptor(FnOsImageInterceptor(::currentServer))
-                .build()
-        }
+        .callFactory(Call.Factory { request ->
+            val scope = request.header(ARTWORK_SERVER_HEADER)
+            val entry = scope?.let { id -> store.servers.firstOrNull { it.id == id } }
+            val draft = serverProxyDraft?.takeIf { it.id == scope }
+            if (scope != null && entry == null && draft == null) throw IOException("Artwork server is unavailable")
+            val media = if (entry?.kind == ServerKind.FNOS) {
+                currentServer()?.takeIf { artworkServerId(it) == entry.id && it.session == entry.session }
+                    ?: createServer(entry)
+            } else null
+            val http = draft?.network?.http ?: serverHttp(entry)
+            http.newBuilder().cache(imageCache)
+                .addNetworkInterceptor(FnOsImageInterceptor { media })
+                .build().newCall(request.newBuilder().removeHeader(ARTWORK_SERVER_HEADER).build())
+        })
         // 海报不需要透明通道，RGB_565 能省一半内存，对低端盒子很重要
         .bitmapConfig(Bitmap.Config.RGB_565)
         .allowRgb565(true)

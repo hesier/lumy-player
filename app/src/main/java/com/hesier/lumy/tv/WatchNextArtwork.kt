@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.graphics.drawable.toBitmap
 import coil.imageLoader
+import com.hesier.lumy.ui.widget.serverArtwork
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.hesier.lumy.core.MediaItem
@@ -48,7 +49,7 @@ internal object WatchNextArtwork {
         val result = withTimeoutOrNull(5_000) {
             // Reuse Coil's authenticated image path and redirect credential checks.
             context.imageLoader.execute(ImageRequest.Builder(context).data(url).size(640, 360)
-                .allowHardware(false).build())
+                .serverArtwork(session.serverId).allowHardware(false).build())
         } as? SuccessResult ?: return
         val temp = File.createTempFile("artwork-", ".tmp", file.parentFile)
         try {

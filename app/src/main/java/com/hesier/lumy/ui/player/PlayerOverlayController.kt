@@ -2,6 +2,7 @@
 
 package com.hesier.lumy.ui.player
 
+import com.hesier.lumy.ui.widget.serverArtwork
 import android.view.View
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
@@ -181,7 +182,7 @@ internal class PlayerOverlayController(
         binding.upNextTitle.text = next.title
         binding.upNextSub.text = next.seasonNumber?.let { s -> next.episodeNumber?.let { e -> activity.getString(R.string.episode_code, s, e) } }
         val frame = binding.upNextFrame.layoutParams
-        (next.thumb ?: next.backdrop ?: next.poster)?.let { binding.upNextThumb.load(server.imageUrl(it, frame.width, frame.height)) }
+        (next.thumb ?: next.backdrop ?: next.poster)?.let { binding.upNextThumb.load(server.imageUrl(it, frame.width, frame.height)) { serverArtwork(server) } }
         binding.upNext.visibility = View.VISIBLE
         binding.upNextPlay.requestFocus()
         upNextJob?.cancel()

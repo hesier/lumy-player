@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
+import com.hesier.lumy.LumyApp
 import com.hesier.lumy.R
 import com.hesier.lumy.core.MediaDetail
 import com.hesier.lumy.core.MediaServer
@@ -36,7 +37,9 @@ internal class PlayerDanmaku(
     private val settings = DanmakuSettings(preferences)
     private val sources = DanmakuSourceSettings(preferences)
     private val services = DanmakuServices(activity, sources)
-    private val repository = DanmakuRepository(services, store)
+    private val repository = DanmakuRepository(services, store, serverHttp = { id ->
+        LumyApp.instance.serverNetwork(id)?.danmakuHttp ?: DanmakuServices.http
+    })
     private val overlay = DanmakuOverlay(host, player, positionMs, preferences)
     private var media: DanmakuMedia? = null
     private var job: Job? = null

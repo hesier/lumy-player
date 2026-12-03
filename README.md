@@ -75,6 +75,10 @@ Later versions can be installed from inside the app: it checks for a new release
 
 APKs you build yourself are signed with a different key, so they cannot be installed over a release build (or vice versa). Export a backup before uninstalling, then restore it after installing the other build.
 
+To configure a proxy, open **Proxy** beside **Connect** or **Get a new code** on the server’s sign-in screen. You can also choose an existing server in **Settings › Servers** to edit or test its proxy. Choose HTTP, HTTPS or SOCKS5, enter the host and port, and enable Basic authentication if your HTTP or HTTPS proxy requires it. SOCKS5 also supports username and password authentication. HTTPS proxies use a certificate that Lumy trusts and that matches the configured host or IP address. HTTP and HTTPS proxies need CONNECT support for HTTPS destinations.
+
+The phone form for Jellyfin, Emby and fnOS can also send proxy settings to the TV. Review the details on the TV before selecting Connect. A server’s proxy applies to sign-in, media, artwork, subtitles and server-hosted danmaku. Turning it off keeps the address for next time. New forms can prefill the most recently saved proxy host and port.
+
 ## Known limitations
 
 - Only movie and TV show libraries are shown; music, photo and other library types are not supported yet

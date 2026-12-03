@@ -1,5 +1,6 @@
 package com.hesier.lumy.ui.login
 
+import com.hesier.lumy.ui.widget.serverArtwork
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -36,8 +37,14 @@ class PlexHomeActivity : ThemedActivity() {
     private var selectedPosition = 0
     private var busy = false
 
+    private var proxyDraft: ServerProxyDraft? = null
+    private val loginNetwork get() = ServerProxyDraft.network(proxyDraft, intent.getStringExtra(EXTRA_REPLACE_ID))
+    private val plexAccount get() = loginNetwork?.plexAccount ?: app.plexAccount
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        proxyDraft = ServerProxyDraft.resolve(this)
+        if (isFinishing) return
         binding = ActivityPlexHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.users.layoutManager = GridLayoutManager(this, COLUMNS)
@@ -48,6 +55,7 @@ class PlexHomeActivity : ThemedActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (isFinishing) return
         if (binding.retry.visibility == View.VISIBLE) binding.retry.requestFocus()
         else if (users.isEmpty() && job?.isActive != true) loadUsers() else focusSelected()
     }
@@ -59,7 +67,7 @@ class PlexHomeActivity : ThemedActivity() {
         binding.users.keepVerticalFocus = true
         binding.status.text = ""
         job = lifecycleScope.launch {
-            val result = attempt { app.plexAccount.homeUsers(token) }
+            val result = attempt { plexAccount.homeUsers(token) }
             setBusy(false)
             result.fold(onSuccess = ::showUsers, onFailure = ::showLoadError)
         }
@@ -104,7 +112,7 @@ class PlexHomeActivity : ThemedActivity() {
         binding.retry.visibility = View.GONE
         binding.status.setText(R.string.plex_home_switching)
         job = lifecycleScope.launch {
-            val result = attempt { app.plexAccount.switchHomeUser(token, user.id, pin) }
+            val result = attempt { plexAccount.switchHomeUser(token, user.id, pin) }
             setBusy(false)
             result.fold(onSuccess = { activeToken -> openServers(user, activeToken) }, onFailure = { error ->
                 val message = if (pin != null && error.isUnauthorized()) R.string.plex_home_pin_invalid
@@ -123,18 +131,19 @@ class PlexHomeActivity : ThemedActivity() {
         pinPanel?.dismiss()
         pinPanel = null
         binding.status.text = ""
-        startActivity(ServersActivity.intent(this, activeToken, autoConnect = true,
+        startActivity(ServerProxyDraft.transfer(intent, ServersActivity.intent(this, activeToken, autoConnect = true,
             preferredId = preferredId, replaceId = replaceId)
             .putExtra("plex_home_account_token", token)
             .putExtra("plex_home_user_id", user.id)
             .putExtra("plex_home_user_name", user.title)
-            .putExtra("plex_home_user_thumb", user.thumb))
+            .putExtra("plex_home_user_thumb", user.thumb)))
     }
 
     private fun showLoadError(error: Throwable) {
         if (error.isUnauthorized()) {
             showRetry(R.string.plex_home_auth_error, R.string.plex_home_login) {
-                startActivity(LoginActivity.intent(this, preferredId = preferredId, replaceId = replaceId))
+                startActivity(ServerProxyDraft.transfer(intent,
+                    LoginActivity.intent(this, preferredId = preferredId, replaceId = replaceId)))
             }
         } else showRetry(R.string.plex_home_network_error) { loadUsers() }
     }
@@ -187,6 +196,7 @@ class PlexHomeActivity : ThemedActivity() {
                 lock.visibility = if (user.protected) View.VISIBLE else View.INVISIBLE
                 current.visibility = if (user.id == currentId) View.VISIBLE else View.INVISIBLE
                 avatar.load(user.thumb) {
+                    serverArtwork(proxyDraft?.id ?: replaceId)
                     placeholder(R.drawable.ic_person)
                     error(R.drawable.ic_person)
                     transformations(CircleCropTransformation())

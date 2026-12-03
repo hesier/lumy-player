@@ -27,7 +27,7 @@ class AddServerActivity : ThemedActivity() {
         setContentView(binding.root)
         binding.restoreBackup.setOnClickListener { backup.restore() }
         binding.plex.bind(ServerKind.PLEX, R.string.kind_plex_detail) {
-            startActivity(Intent(this, LoginActivity::class.java))
+            startActivity(LoginActivity.intent(this))
         }
         binding.jellyfin.bind(ServerKind.JELLYFIN, R.string.kind_jellyfin_detail) {
             startActivity(DirectLoginActivity.intent(this, ServerKind.JELLYFIN))

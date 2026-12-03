@@ -19,6 +19,7 @@ import coil.request.SuccessResult
 import coil.size.Size
 import coil.transform.Transformation
 import com.hesier.lumy.R
+import com.hesier.lumy.core.MediaServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -30,22 +31,22 @@ import kotlinx.coroutines.withContext
 object Backdrop {
 
     /** 详情页：铺满整个窗口，作为窗口背景 */
-    suspend fun showAsWindowBackground(activity: Activity, url: String) {
+    suspend fun showAsWindowBackground(activity: Activity, url: String, server: MediaServer) {
         val dm = activity.resources.displayMetrics
         val decor = activity.window.decorView
         val width = decor.width.takeIf { it > 0 } ?: dm.widthPixels
         val height = decor.height.takeIf { it > 0 } ?: dm.heightPixels
-        val composed = compose(activity, url, width, height, alpha = 0.6f) ?: return
+        val composed = compose(activity, url, width, height, alpha = 0.6f, server = server) ?: return
         if (activity.isFinishing || activity.isDestroyed) return
         val bg = ColorDrawable(ContextCompat.getColor(activity, R.color.bg))
         activity.window.setBackgroundDrawable(crossfade(bg, BitmapDrawable(activity.resources, composed), 180))
     }
 
     /** 首页右上角：放进 [view]（尺寸已固定），和上一张交叉淡入 */
-    suspend fun showIn(view: ImageView, url: String, alpha: Float) {
+    suspend fun showIn(view: ImageView, url: String, alpha: Float, server: MediaServer) {
         val w = view.width.takeIf { it > 0 } ?: return
         val h = view.height.takeIf { it > 0 } ?: return
-        val composed = compose(view.context, url, w, h, alpha) ?: return
+        val composed = compose(view.context, url, w, h, alpha, server) ?: return
         val previous = when (val d = view.drawable) {
             // 上一次的淡入已经结束，只取它的终点，避免一层层嵌套
             is TransitionDrawable -> d.getDrawable(d.numberOfLayers - 1)
@@ -62,9 +63,10 @@ object Backdrop {
             startTransition(ms)
         }
 
-    private suspend fun compose(context: Context, url: String, width: Int, height: Int, alpha: Float): Bitmap? {
+    private suspend fun compose(context: Context, url: String, width: Int, height: Int, alpha: Float, server: MediaServer): Bitmap? {
         val request = ImageRequest.Builder(context)
             .data(url)
+            .serverArtwork(server)
             .size(width, height)
             // 要在软件 Canvas 上读像素，不能是硬件位图
             .allowHardware(false)

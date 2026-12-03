@@ -1,5 +1,6 @@
 package com.hesier.lumy.ui.player
 
+import com.hesier.lumy.ui.widget.serverArtwork
 import android.view.LayoutInflater
 import android.view.View
 import android.util.TypedValue
@@ -104,7 +105,7 @@ class ChapterAdapter(
             val lp = frame.layoutParams
             val ref = chapter.thumb
             if (ref != null) {
-                image.load(server.imageUrl(ref, lp.width, lp.height)) { size(lp.width, lp.height) }
+                image.load(server.imageUrl(ref, lp.width, lp.height)) { serverArtwork(server); size(lp.width, lp.height) }
             } else {
                 image.dispose()
                 image.setImageDrawable(null)

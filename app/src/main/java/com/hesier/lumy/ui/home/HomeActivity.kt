@@ -72,7 +72,7 @@ class HomeActivity : ThemedActivity(), HomeHost {
         // 在设置里切换 / 删除了当前服务器
         if (app.currentEntry?.id != entryId) return restart(this)
         // 删除 / 添加了别的服务器：切换按钮的有无和列表都要更新
-        if (app.store.servers != serversSnapshot) return recreate()
+        if (app.store.servers != serversSnapshot || app.currentServer() !== server) return recreate()
         val snapshot = sidebarSnapshot ?: return
         if (snapshot != sidebarState()) recreate()
     }
@@ -468,7 +468,7 @@ class HomeActivity : ThemedActivity(), HomeHost {
             } else {
                 val w = binding.backdropFrame.width.takeIf { it > 0 } ?: 1280
                 val h = binding.backdropFrame.height.takeIf { it > 0 } ?: 720
-                Backdrop.showIn(binding.backdrop, server.imageUrl(ref, w, h), alpha = 0.85f)
+                Backdrop.showIn(binding.backdrop, server.imageUrl(ref, w, h), alpha = 0.85f, server = server)
             }
         }
     }

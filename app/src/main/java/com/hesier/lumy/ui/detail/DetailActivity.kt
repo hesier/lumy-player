@@ -1,5 +1,6 @@
 package com.hesier.lumy.ui.detail
 
+import com.hesier.lumy.ui.widget.serverArtwork
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
@@ -274,9 +275,9 @@ class DetailActivity : ThemedActivity() {
     /** 背景、海报：剧页面始终用剧的图，切换剧集时不跳动 */
     private fun renderStatic(d: MediaDetail) {
         val dm = resources.displayMetrics
-        d.item.backdrop?.let { lifecycleScope.launch { Backdrop.showAsWindowBackground(this@DetailActivity, server.imageUrl(it, dm.widthPixels, dm.heightPixels)) } }
+        d.item.backdrop?.let { lifecycleScope.launch { Backdrop.showAsWindowBackground(this@DetailActivity, server.imageUrl(it, dm.widthPixels, dm.heightPixels), server) } }
         val lp = binding.posterFrame.layoutParams
-        d.item.poster?.let { binding.poster.load(server.imageUrl(it, lp.width, lp.height)) }
+        d.item.poster?.let { binding.poster.load(server.imageUrl(it, lp.width, lp.height)) { serverArtwork(server) } }
     }
 
     /** Refresh progress and follow the episode returned by the player. */

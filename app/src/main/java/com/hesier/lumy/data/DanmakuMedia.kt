@@ -19,6 +19,7 @@ internal data class DanmakuMatch(val choice: DanmakuChoice, val anime: DanmakuAn
 internal data class DanmakuMedia(
     val key: String, val serverKey: String, val title: String, val originalTitle: String?,
     val type: MediaType, val year: Int?, val season: Int?, val number: Int?, val plugin: ServerDanmaku?, val versionId: String = "",
+    val entryId: String? = null,
 ) {
     companion object {
         fun from(server: MediaServer, detail: MediaDetail, version: MediaVersion, entryId: String): DanmakuMedia {
@@ -26,7 +27,7 @@ internal data class DanmakuMedia(
             val identity = "$entryId|${server.session.kind}|${server.session.serverId}|${server.session.userId}"
             return DanmakuMedia(danmakuHash("$identity|${item.id}"), danmakuHash(identity),
                 item.showTitle ?: item.title, detail.originalTitle.takeIf { item.type == MediaType.MOVIE },
-                item.type, item.year, item.seasonNumber, item.episodeNumber, server.danmakuResource(item.id), version.id)
+                item.type, item.year, item.seasonNumber, item.episodeNumber, server.danmakuResource(item.id), version.id, entryId)
         }
     }
 }

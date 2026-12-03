@@ -9,7 +9,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Source priority and stored corrections are independent of user display filters. */
 internal class DanmakuRepository(private val services: DanmakuServices, private val store: DanmakuStore,
-    private val http: okhttp3.OkHttpClient = DanmakuServices.http) {
+    private val http: okhttp3.OkHttpClient = DanmakuServices.http,
+    private val serverHttp: (String) -> okhttp3.OkHttpClient = { http }) {
     var serverFailure: DanmakuFailure? = null
         private set
 
@@ -64,7 +65,7 @@ internal class DanmakuRepository(private val services: DanmakuServices, private 
         val key = "${choice.identity}:${media.key}:${media.versionId}:${danmakuHash(resource.url)}"
         if (force) store.invalidate(key)
         val comments = store.cached(key) ?: DanmakuDiagnostics.stage(DanmakuStage.COMMENTS) {
-            val bytes = DanmakuTransport(http).get(resource.url, resource.headers)
+            val bytes = DanmakuTransport(media.entryId?.let(serverHttp) ?: http).get(resource.url, resource.headers)
             val format = if (resource.format == ServerDanmakuFormat.XML) DanmakuFormat.XML else DanmakuFormat.EMBY_JSON
             DanmakuParser.parse(bytes, format).also {
                 pluginAvailable[media.serverKey] = true

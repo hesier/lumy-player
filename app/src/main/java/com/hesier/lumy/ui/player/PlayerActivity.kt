@@ -158,12 +158,13 @@ class PlayerActivity : ThemedActivity() {
         offsets.audioDelayMs = settings.audioDelayMs
         refreshRate = RefreshRateMatcher(this)
         val startupTransfer = startupTiming?.let(::PlaybackStartupTimingTransfer)
+        val playbackHttp = app.serverHttp(app.currentEntry)
         val bundle = PlayerFactory.create(
-            this, app.plex.http, server.playbackHeaders(), offsets,
+            this, playbackHttp, server.playbackHeaders(), offsets,
             passthrough = settings.passthrough, allowSoftwareVideo = settings.allowSoftwareVideoDecoding,
             seekBackMs = settings.seekBackMs, seekForwardMs = settings.seekForwardMs,
             transferListener = startupTransfer,
-            callFactory = startupTransfer?.callFactory(app.plex.http),
+            callFactory = startupTransfer?.callFactory(playbackHttp),
         )
         player = bundle.player
         codecs = bundle.codecs

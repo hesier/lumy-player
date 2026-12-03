@@ -24,6 +24,7 @@ import com.hesier.lumy.ui.widget.hide
 import com.hesier.lumy.ui.widget.readableMessage
 import com.hesier.lumy.ui.widget.showLoading
 import com.hesier.lumy.ui.widget.showMessage
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 class HomeFragment : Fragment(), ItemChangeListener {
@@ -70,15 +71,17 @@ class HomeFragment : Fragment(), ItemChangeListener {
             val session = WatchNextManager.captureSession(server)
             LumyApp.instance.awaitPendingReports()
             val hubs = attempt { server.homeHubs() }.getOrNull() ?: return@launch
+            ensureActive()
+            val screen = _binding ?: return@launch
             if (hubs.isNotEmpty()) {
                 adapter.update(hubs)
                 syncWatchNext(server, session, hubs)
             } else {
                 // 服务端首页清空了，去掉旧卡片
                 rowsAdapter = null
-                binding.rows.adapter = null
-                binding.heroTitle.text = ""
-                binding.state.showMessage(getString(R.string.home_empty))
+                screen.rows.adapter = null
+                screen.heroTitle.text = ""
+                screen.state.showMessage(getString(R.string.home_empty))
                 syncWatchNext(server, session, emptyList())
             }
         }
@@ -95,24 +98,29 @@ class HomeFragment : Fragment(), ItemChangeListener {
         viewLifecycleOwner.lifecycleScope.launch {
             val server = host.server
             val session = WatchNextManager.captureSession(server)
-            val hubs = attempt { server.homeHubs() }.getOrElse {
-                binding.state.showMessage(getString(R.string.load_failed, it.readableMessage()), getString(R.string.reconnect)) {
+            val result = attempt { server.homeHubs() }
+            // A failed request can resume while the old home view is being replaced.
+            ensureActive()
+            val screen = _binding ?: return@launch
+            val hubs = result.getOrElse {
+                screen.state.showMessage(getString(R.string.load_failed, it.readableMessage()), getString(R.string.reconnect)) {
                     host.reconnect()
                 }
                 return@launch
             }
             syncWatchNext(server, session, hubs)
             if (hubs.isEmpty()) {
-                binding.state.showMessage(getString(R.string.home_empty))
+                screen.state.showMessage(getString(R.string.home_empty))
                 return@launch
             }
-            binding.state.hide()
+            screen.state.hide()
             rowsAdapter = HubRowAdapter(host.server, hubs, ::onItemFocused, host::openItem, host::showItemMenu)
-            binding.rows.adapter = rowsAdapter
+            screen.rows.adapter = rowsAdapter
             // 进入首页时焦点放在第一行第一张卡片上
-            binding.rows.post {
-                val firstRow = binding.rows.getChildAt(0)?.findViewById<RecyclerView>(R.id.items)
-                firstRow?.post { firstRow.getChildAt(0)?.requestFocus() }
+            screen.rows.post {
+                if (_binding !== screen) return@post
+                val firstRow = screen.rows.getChildAt(0)?.findViewById<RecyclerView>(R.id.items)
+                firstRow?.post { if (_binding === screen) firstRow.getChildAt(0)?.requestFocus() }
             }
         }
     }

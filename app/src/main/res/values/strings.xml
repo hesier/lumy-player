@@ -180,6 +180,11 @@
     <string name="device_info_dovi_base_layer">Dolby Vision using HEVC compatibility playback: %1$s</string>
     <string name="device_info_audio_note">Depends on the connected TV or AV receiver</string>
     <string name="device_info_separator">", "</string>
+    <string name="http_proxy_invalid">Enter a valid proxy address and a port from 1 to 65535.</string>
+    <string name="http_proxy_test">Test connection</string>
+    <string name="http_proxy_testing">Testing connection…</string>
+    <string name="http_proxy_test_passed">The server responded.</string>
+    <string name="http_proxy_test_failed">Could not reach this server. Check the proxy settings and the server address.</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="skip_off">Off</string>
@@ -391,10 +396,11 @@
     <string name="phone_input_hint">Scan on the same LAN. Valid for 5 minutes. Use a trusted network.</string>
     <string name="phone_input_web_hint">Send the details, then select Connect on your TV. Use a trusted LAN.</string>
     <string name="phone_input_refresh">Refresh code</string>
+    <string name="phone_input_proxy_keep">Keep TV proxy setting</string>
     <string name="phone_input_send">Send to TV</string>
     <string name="phone_input_sent">Sent. Select Connect on your TV to sign in.</string>
     <string name="phone_input_received">Received from phone. Check the details and select Connect.</string>
-    <string name="phone_input_web_error">Could not send. Check the address and username. If the TV dialog was closed or the code expired, scan a new code. If it already shows your details, confirm on the TV.</string>
+    <string name="phone_input_web_error">Could not send. Check the server details and any proxy settings. If the TV dialog was closed or the code expired, scan a new code. If it already shows your details, confirm on the TV.</string>
     <string name="phone_input_expired">Code expired. Select Refresh code to try again.</string>
     <string name="phone_input_unavailable">Cannot start phone input. Check the TV network, then refresh the code.</string>
     <string name="update_check">Check for updates</string>
@@ -666,4 +672,19 @@
     <string name="search_load_more">Load more</string>
     <string name="search_loading_more">Loading…</string>
     <string name="search_loaded_count">%1$d results loaded</string>
+    <string name="proxy_host">IP address or hostname</string>
+    <string name="proxy_port">Port</string>
+    <string name="proxy_auth">Require authentication</string>
+    <string name="proxy_username">Proxy username</string>
+    <string name="proxy_password">Proxy password</string>
+    <string name="proxy_invalid_http_login">Enter a username without a colon and a password.</string>
+    <string name="proxy_invalid_socks_login">Enter a username and password of 1–255 bytes each in UTF-8.</string>
+    <string name="server_proxy_title">Server proxy</string>
+    <string name="server_proxy_draft_expired">The pending proxy setup expired. Open the login page again to configure it.</string>
+    <string name="proxy_status_off">Proxy · Off</string>
+    <string name="proxy_status_on">Proxy · %1$s %2$s</string>
+    <string name="proxy_enable">Use proxy</string>
+    <string name="proxy_protocol_http" translatable="false">HTTP</string>
+    <string name="proxy_protocol_https" translatable="false">HTTPS</string>
+    <string name="proxy_protocol_socks" translatable="false">SOCKS5</string>
 </resources>

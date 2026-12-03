@@ -19,7 +19,16 @@ class PhoneInputServer(
     private val onReceived: (ServerInput) -> Unit,
     lifetimeMillis: Long = 300_000,
 ) : Closeable {
-    data class ServerInput(val address: String, val username: String, val password: String, val name: String)
+    data class ServerInput(
+        val address: String,
+        val username: String,
+        val password: String,
+        val name: String,
+        val proxy: ProxyInput? = null,
+    )
+
+    /** An absent ProxyInput keeps the TV setting. A null config explicitly turns the proxy off. */
+    class ProxyInput(val config: NetworkProxyConfig?)
 
     private val token = ByteArray(24).also { SecureRandom().nextBytes(it) }
         .joinToString("") { "%02x".format(it.toInt() and 255) }
@@ -128,11 +137,38 @@ class PhoneInputServer(
         if (!validAddress || address.length > 2048 || username.isEmpty() || username.length > 256 ||
             password.length > 4096 || name.length > 128
         ) return respond(socket, 400)
+        val proxy = try {
+            parseProxy(fields)
+        } catch (_: IllegalArgumentException) {
+            return respond(socket, 400)
+        }
         if (closed || System.nanoTime() >= deadline) return respond(socket, 410)
         // Consume before invoking the UI, so queued requests cannot overwrite the first submission.
         closed = true
         listener.close()
-        try { respond(socket, 200) } finally { onReceived(ServerInput(address, username, password, name)) }
+        try { respond(socket, 200) } finally { onReceived(ServerInput(address, username, password, name, proxy)) }
+    }
+
+    private fun parseProxy(fields: Map<String, String>): ProxyInput? {
+        val mode = fields["proxy_mode"].orEmpty()
+        if (mode.isEmpty()) return null
+        if (mode == "off") return ProxyInput(null)
+        val type = ProxyType.valueOf(mode)
+        val host = fields["proxy_host"].orEmpty()
+        val port = fields["proxy_port"]?.toIntOrNull() ?: throw IllegalArgumentException("Invalid proxy port")
+        require(host.length <= 253)
+        val address = requireNotNull(HttpProxyAddress.of(host, port))
+        val login = when (fields["proxy_auth"]) {
+            null -> null
+            "on" -> {
+                val username = fields["proxy_username"].orEmpty()
+                val password = fields["proxy_password"].orEmpty()
+                require(username.length <= 256 && password.length <= 4096)
+                requireNotNull(ProxyLogin.create(type, username, password))
+            }
+            else -> throw IllegalArgumentException("Invalid proxy authentication option")
+        }
+        return ProxyInput(NetworkProxyConfig(type, address, login))
     }
 
     private fun respond(socket: Socket, status: Int, body: String = "", type: String = "text/plain") {

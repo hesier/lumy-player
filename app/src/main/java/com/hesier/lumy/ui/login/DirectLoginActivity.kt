@@ -18,6 +18,9 @@ import com.hesier.lumy.jellyfin.QuickConnectException
 import com.hesier.lumy.LumyApp
 import com.hesier.lumy.R
 import com.hesier.lumy.databinding.ActivityDirectLoginBinding
+import com.hesier.lumy.data.ServerProxy
+import com.hesier.lumy.ui.settings.NetworkProxyForm
+import com.hesier.lumy.ui.settings.summary
 import com.hesier.lumy.ui.home.HomeActivity
 import com.hesier.lumy.ui.label
 import com.hesier.lumy.ui.widget.attempt
@@ -43,8 +46,14 @@ class DirectLoginActivity : ThemedActivity() {
         runCatching { ServerKind.valueOf(intent.getStringExtra(EXTRA_KIND)!!) }.getOrDefault(ServerKind.JELLYFIN)
     }
 
+    private var proxyDraft: ServerProxyDraft? = null
+    private val jellyfinConnector get() = proxyDraft?.network?.jellyfinConnector ?: app.jellyfinConnector
+    private val fnosConnector get() = proxyDraft?.network?.fnosConnector ?: app.fnosConnector
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        proxyDraft = ServerProxyDraft.resolve(this)
+        if (isFinishing) return
         binding = ActivityDirectLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.title.text = getString(R.string.direct_login_title, kind.label(this))
@@ -62,18 +71,40 @@ class DirectLoginActivity : ThemedActivity() {
             false
         }
         binding.connect.setOnClickListener { connect() }
+        binding.proxy.text = proxyPolicy().summary(this)
+        binding.proxy.setOnClickListener { openProxy() }
         phoneInput = PhoneInputPanel(this, kind) { input ->
             if (busy) return@PhoneInputPanel
             binding.address.setText(input.address)
             binding.username.setText(input.username)
             binding.password.setText(input.password)
             binding.name.setText(input.name)
+            input.proxy?.let { proxy ->
+                val config = proxy.config
+                applyProxy(if (config != null) ServerProxy(true, config) else ServerProxy(config = proxyPolicy().config))
+            }
             showStatus(getString(R.string.phone_input_received), binding.connect)
         }
         binding.phoneInput.refresh.setOnClickListener {
             if (!busy) phoneInput?.start(binding.phoneInput)
         }
         binding.address.requestFocus()
+    }
+
+    private fun proxyPolicy(): ServerProxy = proxyDraft?.policy ?: ServerProxy()
+
+    private fun openProxy() {
+        if (busy) return
+        NetworkProxyForm(this, proxyPolicy()) { policy ->
+            applyProxy(policy)
+            binding.connect.requestFocus()
+        }.show()
+    }
+
+    private fun applyProxy(policy: ServerProxy) {
+        proxyDraft = ServerProxyDraft.save(this, policy)
+        quickServer = null
+        binding.proxy.text = policy.summary(this)
     }
 
     private fun setupInputNavigation() {
@@ -105,7 +136,11 @@ class DirectLoginActivity : ThemedActivity() {
         }
         binding.connect.nextFocusUpId = R.id.name
         binding.connect.nextFocusLeftId = R.id.refresh
-        binding.connect.nextFocusRightId = R.id.connect
+        binding.connect.nextFocusRightId = R.id.proxy
+        binding.proxy.nextFocusLeftId = R.id.connect
+        binding.proxy.nextFocusUpId = R.id.name
+        binding.proxy.nextFocusRightId = R.id.proxy
+        binding.proxy.nextFocusDownId = R.id.proxy
         binding.connect.nextFocusDownId = R.id.connect
     }
 
@@ -151,7 +186,7 @@ class DirectLoginActivity : ThemedActivity() {
         showStatus(getString(R.string.direct_login_probing), null)
         quickJob = lifecycleScope.launch {
             try {
-                val server = quickServer ?: app.jellyfinConnector.probe(normalized)
+                val server = quickServer ?: jellyfinConnector.probe(normalized)
                 if (server.kind != ServerKind.JELLYFIN) {
                     showStatus(getString(R.string.quick_connect_jellyfin_only), binding.connect)
                     return@launch
@@ -185,7 +220,7 @@ class DirectLoginActivity : ThemedActivity() {
     }
 
     private suspend fun pairQuickConnect(server: JellyfinConnector.Server) {
-        val connector = app.jellyfinConnector.quickConnect(server)
+        val connector = jellyfinConnector.quickConnect(server)
         val pairing = connector.initiate()
         quickDialog = AlertDialog.Builder(this)
             .setTitle(R.string.quick_connect_login)
@@ -194,7 +229,7 @@ class DirectLoginActivity : ThemedActivity() {
             .setOnCancelListener { quickJob?.cancel() }
             .show()
         val login = connector.awaitLogin(pairing)
-        app.addServer(login.session, userName = login.username, customName = binding.name.text.toString())
+        app.addServerWithProxy(login.session, userName = login.username, customName = binding.name.text.toString(), proxyDraft = proxyDraft)
         HomeActivity.restart(this)
         finish()
     }
@@ -226,7 +261,7 @@ class DirectLoginActivity : ThemedActivity() {
                     return@run getString(if (wrong) R.string.direct_login_wrong_password else R.string.direct_login_failed, it.readableMessage()) to
                         if (wrong) binding.password else binding.connect
                 }
-                app.addServer(session, userName = username, customName = binding.name.text.toString())
+                app.addServerWithProxy(session, userName = username, customName = binding.name.text.toString(), proxyDraft = proxyDraft)
                 HomeActivity.restart(this@DirectLoginActivity)
                 finish()
                 null
@@ -242,24 +277,24 @@ class DirectLoginActivity : ThemedActivity() {
 
     private suspend fun probe(address: String): LoginServer {
         val fnosAddress = if (kind == ServerKind.FNOS) address else {
-            val server = app.jellyfinConnector.probe(address)
+            val server = jellyfinConnector.probe(address)
             if (server.kind != ServerKind.FNOS) {
                 return LoginServer(server.baseUrl, server.info.serverName) { username, password ->
-                    app.jellyfinConnector.signIn(server, username, password)
+                    jellyfinConnector.signIn(server, username, password)
                 }
             }
             server.baseUrl
         }
-        val server = app.fnosConnector.probe(fnosAddress)
+        val server = fnosConnector.probe(fnosAddress)
         // Preserve automatic detection when a different server type was selected.
         if (!server.info.operatingSystem.equals("fnOS", ignoreCase = true)) {
-            val detected = app.jellyfinConnector.probe(server.baseUrl)
+            val detected = jellyfinConnector.probe(server.baseUrl)
             return LoginServer(detected.baseUrl, detected.info.serverName) { username, password ->
-                app.jellyfinConnector.signIn(detected, username, password)
+                jellyfinConnector.signIn(detected, username, password)
             }
         }
         return LoginServer(server.baseUrl, server.info.serverName) { username, password ->
-            app.fnosConnector.signIn(server, username, password)
+            fnosConnector.signIn(server, username, password)
         }
     }
 

@@ -375,10 +375,11 @@
     <string name="phone_input_hint">同一區域網路掃碼填寫，5 分鐘內有效。請在可信任的網路操作。</string>
     <string name="phone_input_web_hint">傳送後於電視上確認連線，請在可信任的區域網路使用。</string>
     <string name="phone_input_refresh">重新產生 QR Code</string>
+    <string name="phone_input_proxy_keep">保留電視上的代理設定</string>
     <string name="phone_input_send">傳送到電視</string>
     <string name="phone_input_sent">已傳送，請在電視上選擇「連線」完成登入。</string>
     <string name="phone_input_received">已收到手機輸入，請檢查資訊後選擇「連線」。</string>
-    <string name="phone_input_web_error">傳送失敗，請檢查位址與使用者名稱。若電視視窗已關閉或 QR Code 過期，請重新掃碼；若電視已顯示填寫內容，請直接在電視確認。</string>
+    <string name="phone_input_web_error">傳送失敗，請檢查伺服器資訊及代理設定。若電視視窗已關閉或 QR Code 過期，請重新掃碼；若電視已顯示填寫內容，請直接在電視確認。</string>
     <string name="phone_input_expired">QR Code 已過期，請重新產生。</string>
     <string name="phone_input_unavailable">手機輸入暫時無法使用，請檢查電視網路後重新產生 QR Code。</string>
     <string name="update_check">檢查更新</string>
@@ -650,4 +651,21 @@
     <string name="search_load_more">載入更多</string>
     <string name="search_loading_more">載入中…</string>
     <string name="search_loaded_count">已載入 %1$d 個結果</string>
+    <string name="http_proxy_invalid">請輸入有效的代理位址及 1 至 65535 之間的連接埠。</string>
+    <string name="http_proxy_test">測試連線</string>
+    <string name="http_proxy_testing">正在測試連線…</string>
+    <string name="http_proxy_test_passed">伺服器已回應。</string>
+    <string name="http_proxy_test_failed">無法連線至此伺服器。請檢查代理設定和伺服器位址。</string>
+    <string name="proxy_host">IP 位址或網域名稱</string>
+    <string name="proxy_port">連接埠</string>
+    <string name="proxy_auth">需要驗證</string>
+    <string name="proxy_username">代理使用者名稱</string>
+    <string name="proxy_password">代理密碼</string>
+    <string name="proxy_invalid_http_login">請輸入不含冒號的使用者名稱及密碼。</string>
+    <string name="proxy_invalid_socks_login">使用者名稱及密碼均須為 1 至 255 位元組（UTF-8）。</string>
+    <string name="server_proxy_title">伺服器代理</string>
+    <string name="server_proxy_draft_expired">待新增伺服器的代理設定已失效，請重新開啟登入頁設定。</string>
+    <string name="proxy_status_off">代理 · 關</string>
+    <string name="proxy_status_on">代理 · %1$s %2$s</string>
+    <string name="proxy_enable">啟用代理</string>
 </resources>

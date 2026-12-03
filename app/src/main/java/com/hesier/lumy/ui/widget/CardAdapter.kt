@@ -196,6 +196,7 @@ class CardAdapter(
             val lp = frame.layoutParams
             if (ref != null) {
                 image.load(server.imageUrl(ref, lp.width, lp.height)) {
+                    serverArtwork(server)
                     size(lp.width, lp.height)
                     // Avoid blending every newly visible poster while the list scrolls.
                     crossfade(false)

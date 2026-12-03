@@ -1,5 +1,6 @@
 package com.hesier.lumy.ui.settings
 
+import com.hesier.lumy.ui.widget.serverArtwork
 import coil.dispose
 import coil.load
 import coil.transform.CircleCropTransformation
@@ -59,7 +60,7 @@ import com.hesier.lumy.ui.player.formatDelay
 class SettingsActivity : ThemedActivity() {
 
     internal data class Row(val label: String, val value: String, val detail: String? = null, val icon: Int? = null,
-        val detailMaxLines: Int = 2, val avatarUrl: String? = null, val badge: Boolean = false, val onClick: () -> Unit)
+        val detailMaxLines: Int = 2, val avatarUrl: String? = null, val avatarServerId: String? = null, val badge: Boolean = false, val onClick: () -> Unit)
 
     private lateinit var binding: ActivitySettingsBinding
     private val app get() = LumyApp.instance
@@ -411,7 +412,7 @@ class SettingsActivity : ThemedActivity() {
         if (!com.hesier.lumy.ui.login.PlexHomeNavigation.isAvailable(entry)) return emptyList()
         return listOf(
             Row(getString(R.string.plex_home_switch_user), entry?.plexHome?.userName.orEmpty(),
-                icon = R.drawable.ic_person, avatarUrl = entry?.plexHome?.thumb) {
+                icon = R.drawable.ic_person, avatarUrl = entry?.plexHome?.thumb, avatarServerId = entry?.id) {
                 entry?.let { com.hesier.lumy.ui.login.PlexHomeNavigation.open(this, it) }
             },
             Row(getString(R.string.plex_home_auto_sign_in), onOff(settings.plexHomeAutoSignIn),
@@ -453,6 +454,13 @@ class SettingsActivity : ThemedActivity() {
                     } else startActivity(ServersActivity.intent(this@SettingsActivity, token, replaceId = server.id))
                 })
             }
+            val proxy = settings.serverProxy(server.id)
+            add(proxy.summary(this@SettingsActivity) to {
+                NetworkProxyForm(this@SettingsActivity, proxy, { app.testServerProxy(server, it) }) { policy ->
+                    app.setServerProxy(server.id, policy)
+                    render()
+                }.show()
+            })
             add(getString(R.string.server_rename) to { renameServer(server) })
             add(getString(R.string.server_remove) to { confirmRemove(server) })
         }
@@ -693,6 +701,7 @@ class SettingsActivity : ThemedActivity() {
             b.icon.visibility = if (row.icon == null && row.avatarUrl == null) View.GONE else View.VISIBLE
             if (row.avatarUrl != null) {
                 b.icon.load(row.avatarUrl) {
+                    serverArtwork(row.avatarServerId)
                     placeholder(R.drawable.ic_person)
                     error(R.drawable.ic_person)
                     transformations(CircleCropTransformation())
@@ -703,7 +712,7 @@ class SettingsActivity : ThemedActivity() {
 
     private fun Row.hasSameContent(other: Row): Boolean =
         label == other.label && value == other.value && detail == other.detail &&
-            icon == other.icon && detailMaxLines == other.detailMaxLines && avatarUrl == other.avatarUrl &&
+            icon == other.icon && detailMaxLines == other.detailMaxLines && avatarUrl == other.avatarUrl && avatarServerId == other.avatarServerId &&
             badge == other.badge
 
     private companion object {
