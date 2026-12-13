@@ -21,6 +21,8 @@ import com.hesier.lumy.core.SortOrder
 import com.hesier.lumy.core.AudioCodecFilter
 import com.hesier.lumy.core.DynamicRangeFilter
 import com.hesier.lumy.core.ResolutionFilter
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
@@ -56,7 +58,7 @@ class FnOsMediaServer(
             listOf(AudioCodecFilter.ALL)
         }
     private val catalogLock = Mutex()
-    private val catalogs = mutableMapOf<String, Pair<Long, List<BaseItem>>>()
+    private val catalogs = mutableMapOf<String, Pair<Long, FnOsCatalog>>()
     private val knownSeasons = ConcurrentHashMap<String, BaseItem>()
     private val native = FnOsNativeClient(session, client)
     private val progress = FnOsProgress(native)
@@ -185,8 +187,8 @@ class FnOsMediaServer(
         return Page(matches.drop(offset).take(limit).map { it.withProgress(records) }, offset, matches.size)
     }
 
-    private fun searchMatches(rows: List<JsonObject>, catalog: List<BaseItem>, type: MediaType): List<BaseItem> =
-        rows.mapNotNull { it.fnOsMatch(catalog) }.filter { it.toItem().type == type }
+    private fun searchMatches(rows: List<JsonObject>, catalog: FnOsCatalog, type: MediaType): List<BaseItem> =
+        rows.mapNotNull(catalog::match).filter { it.toItem().type == type }
             .distinctBy { it.id }.sortedBy { it.id }
 
     override suspend fun detail(id: String): MediaDetail {
@@ -236,16 +238,16 @@ class FnOsMediaServer(
     override suspend fun containerItems(container: MediaItem): List<MediaItem> = emptyList()
     override suspend fun similar(id: String): List<MediaItem> {
         val source = item(id)
-        val candidates = libraries().flatMap { catalog(it.id) }
+        val candidates = libraries().flatMap { catalog(it.id).items }
         val records = progress.resume()
         return fnOsRecommendations(source, candidates).map { it.withProgress(records) }
     }
     override suspend fun personItems(libraryId: String, personId: String): List<MediaItem> {
         val rows = queries.personItems(personId)
         if (rows.isEmpty()) return emptyList()
-        val catalogs = libraries().flatMap { catalog(it.id) }
+        val catalog = FnOsCatalog(libraries().flatMap { catalog(it.id).items })
         val records = progress.resume()
-        return rows.mapNotNull { it.fnOsMatch(catalogs) }.distinctBy { it.id }
+        return rows.mapNotNull(catalog::match).distinctBy { it.id }
             .map { it.withProgress(records) }
     }
 
@@ -263,11 +265,12 @@ class FnOsMediaServer(
     private suspend fun episodes(seriesId: String, seasonId: String): List<BaseItem> =
         get<ItemsResult>("Shows/$seriesId/Episodes", "seasonId" to seasonId).items.sortedBy { it.indexNumber ?: 0 }
 
-    private suspend fun catalog(libraryId: String): List<BaseItem> = catalogLock.withLock {
+    private suspend fun catalog(libraryId: String): FnOsCatalog = catalogLock.withLock {
         val cached = catalogs[libraryId]
         if (cached != null && System.nanoTime() - cached.first < CATALOG_TTL_NS) return@withLock cached.second
         val result = mutableListOf<BaseItem>()
         do {
+            currentCoroutineContext().ensureActive()
             val page = get<ItemsResult>(
                 "Items", "parentId" to libraryId, "recursive" to "true",
                 "startIndex" to result.size.toString(), "limit" to PAGE_SIZE.toString(),
@@ -275,6 +278,7 @@ class FnOsMediaServer(
             result.addAll(page.items)
         } while (page.items.isNotEmpty() && result.size < (page.totalRecordCount ?: result.size))
         result.distinctBy { it.id }.filter { it.type == "Movie" || it.type == "Series" }
+            .let(::FnOsCatalog)
             .also { catalogs[libraryId] = System.nanoTime() to it }
     }
 
@@ -283,19 +287,25 @@ class FnOsMediaServer(
         val catalog = catalog(libraryId)
         if (query.sort != SortOrder.LAST_VIEWED && query.resolution != ResolutionFilter.SD) {
             val page = queries.page(libraryId, offset, limit, query)
-            return Page(page.items.mapNotNull { it.fnOsMatch(catalog) }, offset, page.total)
+            return Page(page.items.mapNotNull(catalog::match), offset, page.total)
         }
+        val sorted = catalog.filtered(query) { fullQuery(libraryId, query, catalog) }
+        val start = offset.coerceAtMost(sorted.size)
+        return Page(sorted.subList(start, start + minOf(limit, sorted.size - start)), offset, sorted.size)
+    }
+
+    private suspend fun fullQuery(libraryId: String, query: LibraryQuery, catalog: FnOsCatalog): List<BaseItem> {
         // Native sorting ignores watched_ts; native SD excludes other low resolutions.
         val nativeQuery = query.copy(sort = SortOrder.TITLE, resolution = ResolutionFilter.ALL)
         val matches = mutableListOf<BaseItem>()
         var loaded = 0
         do {
+            currentCoroutineContext().ensureActive()
             val page = queries.page(libraryId, loaded, PAGE_SIZE, nativeQuery)
-            matches += page.items.mapNotNull { it.fnOsMatch(catalog) }
+            matches += page.items.mapNotNull(catalog::match)
             loaded += page.items.size
         } while (page.items.isNotEmpty() && loaded < (page.total ?: loaded))
-        val sorted = matches.fnOsQuery(query.copy(genreId = null))
-        return Page(sorted.drop(offset).take(limit), offset, sorted.size)
+        return matches.fnOsQuery(query.copy(genreId = null))
     }
 
     private fun BaseItem.withProgress(records: List<FnOsResume>): MediaItem {

@@ -76,7 +76,7 @@ class FnOsQueriesTest {
         val row = client.json.parseToJsonElement("""{"guid":"canonical","watched":1}""").jsonObject
         val file = BaseItem("file", type = "Movie", imageTags = mapOf("Primary" to "image"),
             mediaSources = listOf(MediaSourceDto("canonical")))
-        val result = row.fnOsMatch(listOf(file))!!
+        val result = FnOsCatalog(listOf(file, BaseItem("canonical", type = "Movie"))).match(row)!!
         assertEquals("file", result.id)
         assertEquals(file.imageTags, result.imageTags)
         assertTrue(result.userData!!.played)
@@ -122,6 +122,25 @@ class FnOsQueriesTest {
         assertTrue(params.all { it["page_size"]!!.jsonPrimitive.content == "200" })
         assertTrue(params.all { !it.containsKey("ancestor_guid") })
         assertTrue(requests.all { it.method == "POST" })
+    }
+
+    @Test
+    fun `SD pages and letter index reuse native candidates until the filter changes`() = runBlocking {
+        fixture.items = """{"list":[{"guid":"a"},{"guid":"b"}],"total":2}"""
+        val items = listOf("a", "b").joinToString { id ->
+            """{"Id":"$id","Name":"$id","Type":"Movie","MediaSources":[{"Id":"$id",
+                "MediaStreams":[{"Type":"Video","Index":0,"Width":720}]}]}"""
+        }
+        web.enqueue(MockResponse().setBody("""{"Items":[$items],"TotalRecordCount":2}"""))
+        val server = FnOsMediaServer(ServerSession(ServerKind.FNOS, "server", "Test",
+            web.url("/").toString().trimEnd('/'), "token", userId = "user"), client)
+        val query = LibraryQuery(resolution = ResolutionFilter.SD)
+        assertEquals(listOf("a"), server.libraryItems("movies", 0, 1, query).items.map { it.id })
+        assertEquals(listOf("A", "B"), server.letterIndex("movies", query).map { it.label })
+        assertEquals(listOf("b"), server.libraryItems("movies", 1, 1, query).items.map { it.id })
+        assertEquals(1, parameters().size)
+        assertEquals(0, server.libraryItems("movies", 0, 1, query.copy(watch = WatchFilter.WATCHED)).total)
+        assertEquals(2, parameters().size)
     }
 
     private fun parameters() = fixture.requests.filter { it.requestUrl!!.encodedPath.endsWith("/item/list") }

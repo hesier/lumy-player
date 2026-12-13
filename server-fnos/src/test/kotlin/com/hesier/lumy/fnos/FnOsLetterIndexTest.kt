@@ -47,6 +47,17 @@ class FnOsLetterIndexTest {
     }
 
     @Test
+    fun `SD reads a single filtered snapshot across the normal page boundary`() = runBlocking {
+        var calls = 0
+        val index = FnOsLetterIndex { offset, limit, _ ->
+            calls++
+            Page(List(minOf(limit, 501 - offset)) { BaseItem("${offset + it}", "Alpha") }, offset, 501)
+        }
+        assertEquals(listOf(LetterBucket("A", 501)), index.get(LibraryQuery(resolution = ResolutionFilter.SD)))
+        assertEquals(1, calls)
+    }
+
+    @Test
     fun `sort names unicode letters and nonletters determine labels`() = runBlocking {
         val index = FnOsLetterIndex { offset, _, _ -> Page(listOf(
             BaseItem("1", "Zulu", sortName = "alpha"), BaseItem("2", "Apple"),

@@ -110,12 +110,6 @@ internal class FnOsQueries(private val native: FnOsNativeClient) {
     }
 }
 
-internal fun JsonObject.fnOsMatch(catalog: List<BaseItem>): BaseItem? {
-    val id = this["guid"]?.jsonPrimitive?.content ?: return null
-    val item = catalog.firstOrNull { it.id == id || it.mediaSources.any { source -> source.id == id } } ?: return null
-    return item.withFnOsState(this)
-}
-
 private fun JsonObject.rows(): List<JsonObject> = (this["list"] as? JsonArray).orEmpty().map { it.jsonObject }
 
 internal fun BaseItem.withFnOsState(state: JsonObject): BaseItem {
