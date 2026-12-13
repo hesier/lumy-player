@@ -38,7 +38,7 @@ internal class PlayerEpisodeController(
     private var seasonEpisodes: List<MediaItem> = emptyList()
     private var episodesAdapter: CardAdapter? = null
     private var chapterAdapter: ChapterAdapter? = null
-    private var playlistJob: Deferred<List<MediaItem>?>? = null
+    private var playlistJob: Deferred<List<MediaItem>>? = null
     private var rowJob: Job? = null
     private var nextJob: Job? = null
     private var lastButton = 0
@@ -57,7 +57,8 @@ internal class PlayerEpisodeController(
         nextJob = activity.lifecycleScope.launch {
             val playlist = playlistItems()
             val next = when {
-                playlist != null -> playlist.getOrNull(playlist.indexOfFirst { it.id == item.id } + 1)
+                playlist != null -> playlist.indexOfFirst { it.id == item.id }
+                    .takeIf { it >= 0 }?.let { playlist.getOrNull(it + 1) }
                 item.type == MediaType.EPISODE -> attempt { server.nextEpisode(item) }.getOrNull()
                 else -> null
             }
@@ -78,11 +79,12 @@ internal class PlayerEpisodeController(
         hideRow()
     }
 
+    // Only a missing playlist ID permits falling back to season order.
     private suspend fun playlistItems(): List<MediaItem>? {
         val id = playlistId ?: return null
         val job = playlistJob ?: activity.lifecycleScope.async {
             attempt { server.containerItems(MediaItem(id, MediaType.PLAYLIST, "")) }.getOrNull()
-                ?.filter { it.type == MediaType.MOVIE || it.type == MediaType.EPISODE }
+                .orEmpty().filter { it.type == MediaType.MOVIE || it.type == MediaType.EPISODE }
         }.also { playlistJob = it }
         return job.await()
     }

@@ -10,6 +10,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
+import androidx.core.view.doOnNextLayout
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
@@ -65,7 +66,7 @@ class LibraryFragment : Fragment(), ItemChangeListener {
     private val loadingPages = HashSet<Int>()
     /** 每次换筛选条件都递增，丢弃旧条件下还没返回的请求 */
     private var generation = 0
-    private var loadJob: Job? = null
+    private var queryJob: Job? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentLibraryBinding.inflate(inflater, container, false)
@@ -115,7 +116,16 @@ class LibraryFragment : Fragment(), ItemChangeListener {
         super.onDestroyView()
     }
 
-    override fun onItemChanged(item: MediaItem) = adapter.update(item)
+    override fun onItemChanged(item: MediaItem) {
+        if (_binding == null) return
+        if (query.watch != WatchFilter.ALL && item.watched != (query.watch == WatchFilter.WATCHED)) {
+            val grid = binding.grid
+            val position = grid.focusedChild?.let(grid::getChildAdapterPosition) ?: adapter.indexOf(item.id)
+            reload(position.coerceAtLeast(0))
+        } else {
+            adapter.update(item)
+        }
+    }
 
     /** 列数按可用宽度算，不同分辨率的电视都能排满 */
     private fun spanCount(): Int {
@@ -129,13 +139,19 @@ class LibraryFragment : Fragment(), ItemChangeListener {
 
     // ---- 加载 ----
 
-    private fun reload() {
+    private fun reload(position: Int = 0) {
         generation++
         loadingPages.clear()
-        loadJob?.cancel()
+        queryJob?.cancel()
+        val scope = viewLifecycleOwner.lifecycleScope
+        val job = Job(scope.coroutineContext[Job])
+        queryJob = job
+        adapter.resize(0)
+        binding.letters.removeAllViews()
+        binding.lettersScroll.visibility = View.GONE
         binding.state.showLoading()
         val gen = generation
-        loadJob = viewLifecycleOwner.lifecycleScope.launch {
+        scope.launch(job) {
             val first = attempt { host.server.libraryItems(libraryId, 0, PAGE_SIZE, query) }.getOrElse {
                 binding.state.showMessage(getString(R.string.load_failed, it.readableMessage()), getString(R.string.reconnect)) {
                     host.reconnect()
@@ -146,15 +162,19 @@ class LibraryFragment : Fragment(), ItemChangeListener {
             binding.count.text = resources.getQuantityString(R.plurals.library_count, first.total, first.total)
             adapter.resize(first.total)
             adapter.fill(0, first.items)
-            binding.grid.scrollToPosition(0)
             if (first.total == 0) {
                 binding.state.showMessage(getString(R.string.home_empty))
                 binding.filters.getChildAt(0)?.requestFocus()
             } else {
                 binding.state.hide()
-                // 回调里不能再取 binding：页面重建或切走时 View 可能已经销毁
                 val grid = binding.grid
-                grid.post { grid.getChildAt(0)?.requestFocus() }
+                val target = position.coerceAtMost(first.total - 1)
+                grid.scrollToPosition(target)
+                grid.doOnNextLayout {
+                    if (gen == generation && _binding?.grid === grid) {
+                        grid.findViewHolderForAdapterPosition(target)?.itemView?.requestFocus()
+                    }
+                }
             }
             loadLetters(gen)
         }
@@ -163,7 +183,7 @@ class LibraryFragment : Fragment(), ItemChangeListener {
     private fun loadPage(page: Int) {
         if (!loadingPages.add(page)) return
         val gen = generation
-        viewLifecycleOwner.lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch(queryJob ?: return) {
             val result = attempt { host.server.libraryItems(libraryId, page * PAGE_SIZE, PAGE_SIZE, query) }
             if (gen != generation || _binding == null) return@launch
             result.onSuccess { adapter.fill(it.offset, it.items) }
@@ -176,10 +196,8 @@ class LibraryFragment : Fragment(), ItemChangeListener {
 
     /** 只在按标题排序时显示；中日韩标题统一归到“中”，否则会有上百个首字 */
     private fun loadLetters(gen: Int) {
-        binding.letters.removeAllViews()
-        binding.lettersScroll.visibility = View.GONE
         if (query.sort != SortOrder.TITLE) return
-        viewLifecycleOwner.lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch(queryJob ?: return) {
             val buckets = attempt { host.server.letterIndex(libraryId, query) }.getOrNull() ?: return@launch
             if (gen != generation || _binding == null) return@launch
             val groups = groupLetters(buckets)

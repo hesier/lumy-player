@@ -291,8 +291,12 @@ internal class PlayerMenus(
             // Skipped PGS tracks have no decoded cues; rebuild their source when changing tracks.
             val newPlan = selection.createPlan()
             val sameMode = newPlan.mode == selection.plan?.mode
-            if (sameMode && oldPgs == newPgs && !nativeSubtitleChanged) tracks.apply()
-            else onRestart(!sameMode || player.playWhenReady)
+            if (sameMode && oldPgs == newPgs && !nativeSubtitleChanged) {
+                selection.plan = newPlan
+                tracks.apply()
+            } else {
+                onRestart(!sameMode || player.playWhenReady)
+            }
         }.withHeaderAction(activity.getString(R.string.player_subtitle_style), focused = focusStyle) {
             showSubtitleStyle()
         }.show()
