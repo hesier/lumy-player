@@ -8,6 +8,7 @@ import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import androidx.core.view.isVisible
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.hesier.lumy.LumyApp
 import com.hesier.lumy.R
@@ -21,6 +22,7 @@ import com.hesier.lumy.ui.ThemedActivity
 import com.hesier.lumy.ui.widget.attempt
 import com.hesier.lumy.ui.widget.enableDpadNavigation
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 internal class NetworkProxyForm(
@@ -42,6 +44,11 @@ internal class NetworkProxyForm(
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         populate()
+        with(binding) {
+            listOf(host, port, username, password).forEach { field ->
+                field.doAfterTextChanged { invalidateTest() }
+            }
+        }
         setupNavigation()
         binding.save.setOnClickListener { save() }
         binding.password.setOnEditorActionListener { _, action, _ ->
@@ -92,7 +99,7 @@ internal class NetworkProxyForm(
             choice.nextFocusLeftId = choices.getOrElse(i - 1) { choice }.id
             choice.nextFocusRightId = choices.getOrElse(i + 1) { choice }.id
         }
-        protocol.setOnCheckedChangeListener { _, _ -> updateProtocolFocus() }
+        protocol.setOnCheckedChangeListener { _, _ -> invalidateTest(); updateProtocolFocus() }
         host.nextFocusDownId = port.id
         port.nextFocusUpId = host.id
         port.nextFocusDownId = auth.id
@@ -128,10 +135,12 @@ internal class NetworkProxyForm(
         save.nextFocusRightId = if (testConnection.isVisible) testConnection.id else save.id
         testConnection.nextFocusUpId = lastField.id
         updateProtocolFocus()
-        if (!enabled) {
-            testJob?.cancel()
-            error.isVisible = false
-        }
+        invalidateTest()
+    }
+
+    private fun invalidateTest() {
+        testJob?.cancel()
+        binding.error.isVisible = false
     }
 
     private fun save() {
@@ -164,7 +173,7 @@ internal class NetworkProxyForm(
         showStatus(R.string.http_proxy_testing)
         testJob = activity.lifecycleScope.launch {
             val ok = attempt { probe(policy) }.getOrDefault(false)
-            showStatus(if (ok) R.string.http_proxy_test_passed else R.string.http_proxy_test_failed)
+            if (isActive) showStatus(if (ok) R.string.http_proxy_test_passed else R.string.http_proxy_test_failed)
         }
     }
 

@@ -92,6 +92,7 @@ class PlayerActivity : ThemedActivity() {
     private val startupTiming = if (BuildConfig.DEBUG) PlaybackStartupTiming() else null
 
     private var request: PlaybackRequest? = null
+    private var progressRequest: PlaybackRequest? = null
     private var startJob: Job? = null
     private var loadJob: Job? = null
     private val playbackNotice by lazy { PlaybackNotice(binding.playbackNotice, lifecycleScope) }
@@ -175,7 +176,10 @@ class PlayerActivity : ThemedActivity() {
         binding.playerView.player = player
         binding.controls.visibility = View.GONE
         tracks = PlayerTrackController(this, bundle, binding, selection = selection, server = { server },
-            onRestart = { start(positionMs, it) })
+            onRestart = { start(positionMs, it) },
+            onApplied = { audioId, subtitleId ->
+                progressRequest = request?.copy(audioStreamId = audioId, subtitleStreamId = subtitleId)
+            })
         info = PlayerInfo(this, binding, player, selection = selection, server = { server })
         danmaku = PlayerDanmaku(this, binding.playerView, player, positionMs = { positionMs },
             onMasterChanged = ::refreshDanmakuControls, onNotice = playbackNotice::showMessage)
@@ -279,6 +283,7 @@ class PlayerActivity : ThemedActivity() {
         report(PlaybackState.STOPPED)
         request?.let { stopSession(it) }
         request = null
+        progressRequest = null
         overlays.reset()
         episodes.reset()
         intent.removeExtra("watch_next_version_id")
@@ -368,6 +373,7 @@ class PlayerActivity : ThemedActivity() {
         DebugLog.i(TAG, "plan ${item.title} id=${item.id} [${selection.version.summary}] dovi=${selection.version.video?.doviProfile} audio=${selection.audio?.codec} sub=${selection.subtitle?.codec} -> ${p.mode} reasons=${p.reasons} subUnavailable=${p.subtitleUnavailable}")
         val req = PlaybackRequest(item, selection.version, p.mode, positionMs, UUID.randomUUID().toString(), selection.audio?.id, selection.subtitle?.id)
         request = req
+        progressRequest = req
         selection.plan = p
         doviWatchJob?.cancel()
         firstFrameRendered = false
@@ -786,7 +792,7 @@ class PlayerActivity : ThemedActivity() {
     }
 
     private fun report(state: PlaybackState) {
-        val req = request ?: return
+        val req = progressRequest ?: return
         if (!::detail.isInitialized) return
         val pos = positionMs
         val dur = durationMs
@@ -880,6 +886,7 @@ class PlayerActivity : ThemedActivity() {
         if (::detail.isInitialized) report(PlaybackState.STOPPED)
         request?.let { stopSession(it) }
         request = null
+        progressRequest = null
         if (::danmaku.isInitialized) danmaku.release()
         if (::danmakuProbe.isInitialized) danmakuProbe.release()
         if (::episodes.isInitialized) episodes.reset()

@@ -26,6 +26,7 @@ internal class PlayerTrackController(
     private val selection: PlaybackSelection,
     private val server: () -> com.hesier.lumy.core.MediaServer,
     private val onRestart: (Boolean) -> Unit,
+    private val onApplied: (String?, String?) -> Unit,
 ) {
     private val player = bundle.player
     private val ass = bundle.ass
@@ -70,16 +71,19 @@ internal class PlayerTrackController(
         val groups = player.currentTracks.groups
         val params = player.trackSelectionParameters.buildUpon()
 
+        var audioId = selection.audio?.id
         if (mode is PlaybackMode.Direct) {
             val audioGroups = groups.filter { it.type == C.TRACK_TYPE_AUDIO }
             matchGroup(audioGroups, selection.audio?.index, selection.version.audio.indexOf(selection.audio))?.let {
                 params.setOverrideForType(TrackSelectionOverride(it.mediaTrackGroup, 0))
-            }
+            } ?: run { audioId = null }
         }
 
         val s = selection.subtitle
+        var subtitleId = s?.id
         val burned = (mode as? PlaybackMode.Transcode)?.burnSubtitleId
         if (s == null || burned == s.id || selection.plan?.subtitleUnavailable == true) {
+            if (burned == null) subtitleId = null
             params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
         } else {
             val textGroups = groups.filter { it.type == C.TRACK_TYPE_TEXT }
@@ -104,10 +108,12 @@ internal class PlayerTrackController(
                 return
             } else {
                 params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                subtitleId = null
                 Toast.makeText(activity, R.string.subtitle_unavailable, Toast.LENGTH_LONG).show()
             }
         }
         player.trackSelectionParameters = params.build()
+        onApplied(audioId, subtitleId)
         if (selection.secondarySubtitle?.id == selection.subtitle?.id) selection.secondarySubtitle = null
         selector.selectSecondary(selection.secondarySubtitle?.let(::findSubtitleGroup)?.mediaTrackGroup)
     }

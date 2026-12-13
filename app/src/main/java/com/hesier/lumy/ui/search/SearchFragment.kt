@@ -66,11 +66,8 @@ class SearchFragment : Fragment(), ItemChangeListener {
             val submit = actionId == EditorInfo.IME_ACTION_SEARCH ||
                 (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
             if (submit) {
-                schedule(binding.query.text.toString(), 0)
+                schedule(binding.query.text.toString(), 0, focusResults = true)
                 hideKeyboard()
-                // 搜完把焦点移到结果上，遥控器可以直接选
-                val rows = binding.rows
-                rows.post { if (_binding?.rows === rows) focusResultRow(0, View.FOCUS_DOWN) }
             }
             submit
         }
@@ -133,16 +130,17 @@ class SearchFragment : Fragment(), ItemChangeListener {
         }
     }
 
-    private fun schedule(query: String, delayMs: Long) {
+    private fun schedule(query: String, delayMs: Long, focusResults: Boolean = false) {
         searchJob?.cancel()
         val version = ++requestVersion
         val q = query.trim()
-        if (q.isEmpty()) {
-            binding.progress.visibility = View.GONE
+        binding.progress.visibility = View.GONE
+        binding.empty.visibility = View.GONE
+        if (q != resultQuery || q.isEmpty()) {
             binding.rows.adapter = null
-            binding.empty.visibility = View.GONE
-            return
+            adapter = null
         }
+        if (q.isEmpty()) return
         searchJob = viewLifecycleOwner.lifecycleScope.launch {
             delay(delayMs)
             binding.progress.visibility = View.VISIBLE
@@ -169,6 +167,9 @@ class SearchFragment : Fragment(), ItemChangeListener {
                         }
                     })
                 binding.rows.adapter = adapter
+            }
+            if (focusResults && hubs.isNotEmpty() && binding.query.hasFocus()) {
+                focusResultRow(0, View.FOCUS_DOWN)
             }
         }
     }
