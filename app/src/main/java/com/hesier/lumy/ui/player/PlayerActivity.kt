@@ -202,6 +202,8 @@ class PlayerActivity : ThemedActivity() {
             onRestart = ::restartPlayback, onQuality = ::switchQuality, sleepTimer = sleepTimer,
             onSleepChanged = { overlays.reset(); overlays.bind(server, detail) }, onVersion = { v ->
                 val position = positionMs
+                // Capture progress while the player and selection still share the old timeline.
+                endSession()
                 selectVersion(v)
                 start(position)
             })
@@ -280,10 +282,7 @@ class PlayerActivity : ThemedActivity() {
         danmaku.clear()
         danmakuProbe.reset()
         startJob?.cancel()
-        report(PlaybackState.STOPPED)
-        request?.let { stopSession(it) }
-        request = null
-        progressRequest = null
+        endSession()
         overlays.reset()
         episodes.reset()
         intent.removeExtra("watch_next_version_id")
@@ -363,8 +362,7 @@ class PlayerActivity : ThemedActivity() {
         startJob?.cancel()
         tracks.prepare()
         // 换字幕 / 音轨 / 画质等重新起播时，旧会话要先报停止，否则服务端的“正在播放”里会一直留着它
-        if (request != null) report(PlaybackState.STOPPED)
-        request?.let { stopSession(it) }
+        endSession()
         startupTiming?.mark(timingAttempt, Stage.PLAN_BEGIN)
         val p = selection.createPlan()
         PlaybackDiagnostics.plan(selection.version, selection.audio, p)
@@ -818,6 +816,14 @@ class PlayerActivity : ThemedActivity() {
         LumyApp.instance.report { s.reportProgress(req, state, pos, dur) }
     }
 
+    private fun endSession() {
+        val active = request ?: return
+        report(PlaybackState.STOPPED)
+        stopSession(active)
+        request = null
+        progressRequest = null
+    }
+
     private fun stopSession(req: PlaybackRequest) {
         LumyApp.instance.report { server.stopPlayback(req) }
     }
@@ -883,10 +889,7 @@ class PlayerActivity : ThemedActivity() {
         holdSpeedGesture.cancel()
         startJob?.cancel()
         // TV 上离开播放页就结束播放：上报停止（服务端据此记录进度/标记已看）并释放转码
-        if (::detail.isInitialized) report(PlaybackState.STOPPED)
-        request?.let { stopSession(it) }
-        request = null
-        progressRequest = null
+        endSession()
         if (::danmaku.isInitialized) danmaku.release()
         if (::danmakuProbe.isInitialized) danmakuProbe.release()
         if (::episodes.isInitialized) episodes.reset()
