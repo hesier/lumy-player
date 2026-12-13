@@ -94,6 +94,8 @@
     <string name="reorder_moving">移动中 ↑↓</string>
     <string name="settings_section_servers">服务器</string>
     <string name="settings_section_about">关于</string>
+    <string name="settings_server_quality">当前服务器默认画质</string>
+    <string name="settings_inherit_quality">继承全局（%1$s）</string>
     <string name="settings_default_quality">默认画质</string>
     <string name="settings_passthrough">音频直通</string>
     <string name="settings_passthrough_detail">接功放时开启，把杜比/DTS 原始音频交给功放解码。正在直通的音轨无法倍速</string>

@@ -128,6 +128,15 @@ class Settings(context: Context) {
     fun setAllowTranscode(serverId: String, enabled: Boolean) =
         prefs.edit().putBoolean("allow_transcode:$serverId", enabled).apply()
 
+    fun serverQualityOverride(serverId: String): Int? =
+        prefs.getInt("default_quality:$serverId", -1).takeIf { it >= 0 }
+
+    fun setServerQualityOverride(serverId: String, quality: Int?) {
+        val key = "default_quality:$serverId"
+        if (quality == null) prefs.edit().remove(key).apply()
+        else prefs.edit().putInt(key, quality).apply()
+    }
+
     fun bandwidthMbps(serverId: String): Int =
         prefs.getInt("bandwidth_mbps:$serverId", 0).takeIf { it in BANDWIDTH_OPTIONS } ?: 0
 
@@ -172,6 +181,7 @@ class Settings(context: Context) {
     fun forgetServer(serverId: String) =
         prefs.edit().remove("hidden_sidebar:$serverId").remove("sidebar_order:$serverId")
             .remove("allow_transcode:$serverId").remove("bandwidth_mbps:$serverId")
+            .remove("default_quality:$serverId")
             .remove("network_proxy:$serverId").apply()
 
     /** 旧版本只有一台服务器，侧边栏设置没有按服务器区分，归到升级后的那台 */

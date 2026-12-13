@@ -41,6 +41,7 @@ class BackupStoreTest(base: Context) {
     fun runAll() {
         reset(); preservesSessionsAndExcludesDeviceIdentity()
         reset(); roundTripsWatchNextPreference()
+        reset(); restoresQualityByScope()
         reset(); roundTripsEveryServerKind()
         roundTripsBackupFiles()
         reset(); preservesLegacySessionDeviceAssociation()
@@ -107,6 +108,25 @@ class BackupStoreTest(base: Context) {
         check(prefs("settings").edit().putBoolean("watch_next_enabled", true).commit())
         store.restore(data, RestoreOptions(settings = true, servers = false))
         check(!com.hesier.lumy.data.Settings(context).watchNextEnabled)
+    }
+
+    private fun restoresQualityByScope() {
+        val settings = com.hesier.lumy.data.Settings(context)
+        val id = "saved-a"
+        settings.defaultQuality = 1
+        val inherited = store.inspect(store.export())
+        settings.setServerQualityOverride(id, 0)
+        val original = store.inspect(store.export())
+        settings.defaultQuality = 2
+        settings.setServerQualityOverride(id, 3)
+
+        store.restore(original, RestoreOptions(settings = true, servers = false))
+        check(settings.defaultQuality == 1 && settings.serverQualityOverride(id) == 3)
+        settings.defaultQuality = 4
+        store.restore(original, RestoreOptions(settings = false, servers = true))
+        check(settings.defaultQuality == 4 && settings.serverQualityOverride(id) == 0)
+        store.restore(inherited, RestoreOptions(settings = false, servers = true))
+        check(settings.defaultQuality == 4 && settings.serverQualityOverride(id) == null)
     }
 
     private fun roundTripsEveryServerKind() {
@@ -194,6 +214,7 @@ class BackupStoreTest(base: Context) {
             { it.getJSONObject("settings").put("theme", "UNKNOWN") },
             { it.getJSONObject("settings").put("hold_speed", "2.0") },
             { it.getJSONObject("settings").put("default_quality", 999) },
+            { it.getJSONObject("serverSettings").getJSONObject("saved-a").put("default_quality", -1) },
             { it.getJSONObject("settings").put("client_id", "injected") },
             { it.getJSONArray("servers").getJSONObject(0).put("kind", "UNKNOWN") },
             { it.getJSONArray("servers").getJSONObject(0).remove("serverId") },

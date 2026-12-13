@@ -147,6 +147,21 @@ class SettingsActivity : ThemedActivity() {
             else scopedDetail + "\n" + getString(R.string.settings_bandwidth_transcode_disabled)
     }
 
+    private fun serverQualityRow(): Row? {
+        val id = app.currentEntry?.id ?: return null
+        if (!settings.allowTranscode(id)) return null
+        val presets = Quality.presets.map { qualityLabel(this, it) }
+        val global = presets.getOrElse(settings.defaultQuality) { presets.first() }
+        val labels = listOf(getString(R.string.settings_inherit_quality, global)) + presets
+        val selected = settings.serverQualityOverride(id)?.takeIf { it in presets.indices }?.plus(1) ?: 0
+        val title = R.string.settings_server_quality
+        return Row(getString(title), labels[selected], getString(R.string.settings_current_server_only)) {
+            choose(title, labels, selected) { index ->
+                settings.setServerQualityOverride(id, if (index == 0) null else index - 1)
+            }
+        }
+    }
+
     private fun pickBandwidth() {
         val serverId = entryId
         val options = Settings.BANDWIDTH_OPTIONS.map { mbps ->
@@ -352,6 +367,7 @@ class SettingsActivity : ThemedActivity() {
                 settings.setAllowTranscode(entryId, !settings.allowTranscode(entryId))
                 render()
             }.takeIf { app.currentEntry != null },
+            serverQualityRow(),
             Row(getString(R.string.settings_server_bandwidth), bandwidthLabel(settings.bandwidthMbps(entryId)),
                 bandwidthDetail(settings.bandwidthMbps(entryId))) {
                 pickBandwidth()

@@ -39,9 +39,11 @@ A remote-friendly media client for Android TV, Android boxes and projectors, wit
 - **Diagnostics**: Settings → About → Export playback diagnostics provides a temporary LAN QR code to download a JSON report with device capabilities and recent playback events. Available in release builds; excludes credentials, media titles, file paths and playback URLs. Send the downloaded report with the steps to reproduce a problem.
 - **Danmaku**: DandanPlay (requires a configured proxy), custom compatible APIs and Jellyfin / Emby plugins, with automatic / manual matching, remembered choices, offline cache reuse and display settings. Off by default; see [playback guidance](docs/playback.md)
 - **TV home screen**: Continue Watching and next-episode cards on compatible Android TV launchers, with account-aware resume, media version and playlist context. Settings › Interface provides a switch, refresh and clear actions. These controls are hidden when the system Watch Next provider is unavailable.
-- **Settings**: default quality, per-server transcoding and available bandwidth, subtitle size, sidebar items and order (saved per server), server management and more
+- **Settings**: global default quality, per-server quality overrides, transcoding and available bandwidth, subtitle size, sidebar items and order (saved per server), server management and more
 - **Backup and restore**: Settings › About › Backup and restore saves settings, servers with login sessions, and track selections to a `.lumy` file. Leave the backup password empty to save without encryption, or set a password to encrypt it. Transfer it using a phone on the same LAN or the system file picker / USB drive. Restore is also available on the initial server setup screen. Preview and choose what to replace; device-specific settings are excluded from restoration by default. Keep any password you set: it cannot be recovered. Expired login sessions still require signing in again.
 - **Languages**: English, Simplified Chinese and Traditional Chinese, following the system language or chosen in Settings
+
+Per-server quality overrides are restored with servers. Older versions may reject backups containing these overrides.
 
 File / USB backup transfer requires a system document picker. Some TV systems only provide a placeholder; use phone transfer on these devices.
 

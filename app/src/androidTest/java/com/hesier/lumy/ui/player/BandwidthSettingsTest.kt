@@ -16,11 +16,31 @@ class BandwidthSettingsTest {
         val prefs = isolated.getSharedPreferences("settings", Context.MODE_PRIVATE)
         check(prefs.edit().clear().commit())
         try {
+            checkQuality(isolated)
             checkPreferences(isolated, prefs)
             checkPlanning(isolated)
         } finally {
             check(prefs.edit().clear().commit())
         }
+    }
+
+    private fun checkQuality(context: Context) {
+        val settings = Settings(context)
+        val id = com.hesier.lumy.LumyApp.instance.currentEntry?.id.orEmpty()
+        val device = DeviceProfile(context)
+        fun selection() = PlaybackSelection(settings, device) { error("Unexpected server access") }
+        settings.defaultQuality = 1
+        check(selection().quality == Quality.presets[1])
+        settings.setServerQualityOverride(id, 2)
+        check(selection().quality == Quality.presets[2])
+        selection().quality = Quality.Original
+        check(settings.serverQualityOverride(id) == 2)
+        settings.setAllowTranscode(id, false)
+        check(selection().quality == Quality.Original)
+        settings.setAllowTranscode(id, true)
+        check(selection().quality == Quality.presets[2])
+        settings.forgetServer(id)
+        check(selection().quality == Quality.presets[1])
     }
 
     private fun checkPreferences(context: Context, prefs: SharedPreferences) {

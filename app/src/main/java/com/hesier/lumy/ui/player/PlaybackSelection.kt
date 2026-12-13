@@ -24,7 +24,7 @@ internal class PlaybackSelection(
     var audio: AudioStream? = null
     var subtitle: SubtitleStream? = null
     var secondarySubtitle: SubtitleStream? = null
-    var quality: Quality = Quality.presets.getOrElse(settings.defaultQuality) { Quality.Original }
+    var quality: Quality = initialQuality()
     var speed = 1f
     var plan: Plan? = null
     var fellBack = false
@@ -37,6 +37,13 @@ internal class PlaybackSelection(
         settings.allowTranscode(serverId), settings.allowSubtitleBurn, settings.displaySupportsHdr,
         server().embedsSubtitles, PlaybackBandwidth.maxTotalKbps(settings.bandwidthMbps(serverId)),
     )
+
+    private fun initialQuality(): Quality {
+        val id = serverId
+        if (!settings.allowTranscode(id)) return Quality.Original
+        return settings.serverQualityOverride(id)?.let { Quality.presets.getOrNull(it) }
+            ?: Quality.presets.getOrElse(settings.defaultQuality) { Quality.Original }
+    }
 
     fun selectVersion(version: MediaVersion, showId: String?) {
         this.version = version

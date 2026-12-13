@@ -14,7 +14,8 @@ import org.json.JSONObject
 internal object BackupSettings {
     val deviceKeys = setOf("passthrough", "display_supports_hdr", "match_frame_rate",
         "allow_software_video_decoding", "audio_delay_ms", "ui_scale")
-    val serverKeys = setOf("hidden_sidebar", "sidebar_order", "allow_transcode", "bandwidth_mbps")
+    private val serverOnlyKeys = setOf("hidden_sidebar", "sidebar_order", "allow_transcode", "bandwidth_mbps")
+    val serverKeys = serverOnlyKeys + "default_quality"
     private val booleans = setOf("passthrough", "show_remaining_time", "subtitle_background",
         "secondary_subtitle_background", "allow_transcode", "allow_software_video_decoding",
         "display_supports_hdr", "allow_subtitle_burn", "detail_show_cast", "detail_show_similar",
@@ -38,7 +39,7 @@ internal object BackupSettings {
     private val floats = setOf("hold_speed", "subtitle_scale", "secondary_subtitle_scale", "ui_scale")
     private val strings = setOf("audio_language", "subtitle_language", "update_mirror_url", "sidebar_order")
     val globalKeys = booleans + enums.keys + integers + floats + strings +
-        setOf("audio_delay_ms", "danmaku_offset_ms") + DanmakuSourceSettings.KEYS - serverKeys
+        setOf("audio_delay_ms", "danmaku_offset_ms") + DanmakuSourceSettings.KEYS - serverOnlyKeys
 
     fun read(key: String, value: Any): Any {
         val valid = when (key) {

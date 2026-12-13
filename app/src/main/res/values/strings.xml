@@ -107,6 +107,8 @@
     <string name="reorder_moving">Moving ↑↓</string>
     <string name="settings_section_servers">Servers</string>
     <string name="settings_section_about">About</string>
+    <string name="settings_server_quality">Server default quality</string>
+    <string name="settings_inherit_quality">Use global setting (%1$s)</string>
     <string name="settings_default_quality">Default quality</string>
     <string name="settings_allow_software_video_decoding">Allow software video decoding</string>
     <string name="settings_allow_software_video_decoding_detail">Software decode ≤1080p H.264 / RV40 SDR if hardware is unavailable; smoothness varies by device.</string>
