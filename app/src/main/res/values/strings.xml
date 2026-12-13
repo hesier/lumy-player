@@ -289,6 +289,16 @@
     <string name="settings_audio_delay_detail">Adjust when a Bluetooth speaker or AV receiver lags. Applies to all videos</string>
     <string name="cancel">Cancel</string>
 
+    <string name="home_rows">Home layout</string>
+    <string name="home_rows_detail">Choose what appears on Home and its order for this server</string>
+    <string name="home_rows_visibility">Show or hide</string>
+    <string name="home_rows_order">Reorder</string>
+    <string name="home_rows_reset">Reset to default</string>
+    <string name="home_rows_reset_title">Restore default home layout</string>
+    <string name="home_rows_reset_confirm">Reset</string>
+    <string name="home_rows_reset_done">Restored default home layout</string>
+    <string name="home_rows_hidden">All home sections are hidden</string>
+    <string name="reorder_hint">OK to pick up or drop, Up/Down to move</string>
     <string name="home_empty">Nothing here yet</string>
     <string name="load_failed">Couldn\'t load: %1$s</string>
     <string name="reconnect">Reconnect</string>

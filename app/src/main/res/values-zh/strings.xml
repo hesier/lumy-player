@@ -271,6 +271,16 @@
     <string name="settings_audio_delay_detail">蓝牙音箱或功放有延迟时调整，所有视频生效</string>
     <string name="cancel">取消</string>
 
+    <string name="home_rows">首页布局</string>
+    <string name="home_rows_detail">设置当前服务器首页显示的栏目及顺序</string>
+    <string name="home_rows_visibility">显示内容</string>
+    <string name="home_rows_order">调整顺序</string>
+    <string name="home_rows_reset">恢复默认</string>
+    <string name="home_rows_reset_title">恢复默认首页布局</string>
+    <string name="home_rows_reset_confirm">确认恢复</string>
+    <string name="home_rows_reset_done">已恢复默认首页布局</string>
+    <string name="home_rows_hidden">首页内容已全部隐藏</string>
+    <string name="reorder_hint">确认键拿起或放下，上下键移动</string>
     <string name="home_empty">这里还什么都没有</string>
     <string name="load_failed">加载失败：%1$s</string>
     <string name="reconnect">重新连接</string>

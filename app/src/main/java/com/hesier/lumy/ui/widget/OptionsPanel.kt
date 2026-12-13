@@ -33,11 +33,16 @@ class OptionsPanel(
     private var headerLabel: String? = null
     private var onHeaderClick: (() -> Unit)? = null
     private var focusHeader = false
+    private var initialFocus: Int? = null
 
     fun withHeaderAction(label: String, focused: Boolean = false, onClick: () -> Unit) = apply {
         headerLabel = label
         onHeaderClick = onClick
         focusHeader = focused
+    }
+
+    fun withInitialFocus(index: Int) = apply {
+        initialFocus = index
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +69,8 @@ class OptionsPanel(
         }
         b.list.layoutManager = LinearLayoutManager(context)
         b.list.adapter = Adapter()
-        val initial = options.indexOfFirst { it.selected }.coerceAtLeast(0)
+        val initial = initialFocus?.takeIf { it in options.indices }
+            ?: options.indexOfFirst { it.selected }.coerceAtLeast(0)
         b.list.scrollToPosition(initial)
         b.list.post {
             if (focusHeader) b.headerAction.root.requestFocus()

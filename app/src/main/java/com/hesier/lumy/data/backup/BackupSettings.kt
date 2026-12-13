@@ -14,7 +14,8 @@ import org.json.JSONObject
 internal object BackupSettings {
     val deviceKeys = setOf("passthrough", "display_supports_hdr", "match_frame_rate",
         "allow_software_video_decoding", "audio_delay_ms", "ui_scale")
-    private val serverOnlyKeys = setOf("hidden_sidebar", "sidebar_order", "allow_transcode", "bandwidth_mbps")
+    private val serverOnlyKeys = setOf("hidden_sidebar", "sidebar_order", "hidden_home_rows", "home_row_order",
+        "allow_transcode", "bandwidth_mbps")
     val serverKeys = serverOnlyKeys + "default_quality"
     private val booleans = setOf("passthrough", "show_remaining_time", "subtitle_background",
         "secondary_subtitle_background", "allow_transcode", "allow_software_video_decoding",
@@ -51,7 +52,11 @@ internal object BackupSettings {
             "danmaku_offset_ms" -> isInteger(value) && (value as Number).toLong().let {
                 it in DanmakuSettings.OFFSET_RANGE && it % DanmakuSettings.OFFSET_STEP_MS == 0L
             }
-            "hidden_sidebar" -> value is JSONArray && value.length() <= 1000 &&
+            "home_row_order" -> value is String && runCatching {
+                val ids = Settings.parseHomeRowOrder(value)
+                ids.size <= 1000 && ids.all { it.length <= 1024 } && ids.distinct().size == ids.size
+            }.getOrDefault(false)
+            "hidden_sidebar", "hidden_home_rows" -> value is JSONArray && value.length() <= 1000 &&
                 (0 until value.length()).all { value.get(it) is String && value.getString(it).length <= 1024 }
             DanmakuSourceSettings.URL_KEY -> value is String &&
                 runCatching { DanmakuSourceSettings.normalizeUrl(value) }.isSuccess
@@ -64,7 +69,7 @@ internal object BackupSettings {
             in integers -> (value as Number).toInt()
             in floats -> (value as Number).toFloat()
             "audio_delay_ms", "danmaku_offset_ms" -> (value as Number).toLong()
-            "hidden_sidebar" -> (value as JSONArray).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
+            "hidden_sidebar", "hidden_home_rows" -> (value as JSONArray).let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
             else -> value
         }
     }

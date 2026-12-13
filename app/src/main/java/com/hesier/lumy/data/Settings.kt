@@ -5,6 +5,7 @@ import com.hesier.lumy.core.SubtitleRule
 import com.hesier.lumy.core.TrackLanguage
 import com.hesier.lumy.net.HttpProxyAddress
 import com.hesier.lumy.net.ProxyType
+import org.json.JSONArray
 import java.util.Locale
 
 enum class SkipMode { OFF, BUTTON, AUTO }
@@ -177,10 +178,35 @@ class Settings(context: Context) {
     fun setSidebarOrder(serverId: String, ids: List<String>) =
         prefs.edit().putString("sidebar_order:$serverId", ids.joinToString(",")).apply()
 
+    fun hiddenHomeRows(serverId: String): Set<String> =
+        prefs.getStringSet("hidden_home_rows:$serverId", emptySet()).orEmpty().toSet()
+
+    fun setHiddenHomeRows(serverId: String, ids: Set<String>) {
+        val key = "hidden_home_rows:$serverId"
+        if (ids.isEmpty()) prefs.edit().remove(key).apply()
+        else prefs.edit().putStringSet(key, ids.toSet()).apply()
+    }
+
+    fun homeRowOrder(serverId: String): List<String> {
+        val raw = prefs.getString("home_row_order:$serverId", null) ?: return emptyList()
+        return runCatching { parseHomeRowOrder(raw) }.getOrDefault(emptyList())
+    }
+
+    fun setHomeRowOrder(serverId: String, ids: List<String>) {
+        val key = "home_row_order:$serverId"
+        // Server-provided row IDs may contain commas.
+        if (ids.isEmpty()) prefs.edit().remove(key).apply()
+        else prefs.edit().putString(key, JSONArray(ids.distinct()).toString()).apply()
+    }
+
+    fun resetHomeRows(serverId: String) =
+        prefs.edit().remove("hidden_home_rows:$serverId").remove("home_row_order:$serverId").apply()
+
     /** 删除服务器时一起清掉 */
     fun forgetServer(serverId: String) =
         prefs.edit().remove("hidden_sidebar:$serverId").remove("sidebar_order:$serverId")
             .remove("allow_transcode:$serverId").remove("bandwidth_mbps:$serverId")
+            .remove("hidden_home_rows:$serverId").remove("home_row_order:$serverId")
             .remove("default_quality:$serverId")
             .remove("network_proxy:$serverId").apply()
 
@@ -325,6 +351,11 @@ class Settings(context: Context) {
         name?.let { runCatching { SkipMode.valueOf(it) }.getOrNull() } ?: default
 
     companion object {
+        internal fun parseHomeRowOrder(raw: String): List<String> {
+            val rows = JSONArray(raw)
+            return List(rows.length()) { rows.get(it) as String }
+        }
+
         val BANDWIDTH_OPTIONS = listOf(0, 10, 20, 30, 50, 60, 100)
 
         /** 按保存的顺序排列，没排过序的保持原顺序放在后面 */

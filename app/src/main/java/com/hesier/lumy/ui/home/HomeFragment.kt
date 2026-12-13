@@ -24,6 +24,7 @@ import com.hesier.lumy.ui.widget.hide
 import com.hesier.lumy.ui.widget.readableMessage
 import com.hesier.lumy.ui.widget.showLoading
 import com.hesier.lumy.ui.widget.showMessage
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
@@ -34,6 +35,9 @@ class HomeFragment : Fragment(), ItemChangeListener {
     private val host get() = requireActivity() as HomeHost
     private var rowsAdapter: HubRowAdapter? = null
     private var stale = false
+    private var loadJob: Job? = null
+    private var layout: HomeRows? = null
+    private var displayedIds = emptyList<String>()
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
@@ -61,67 +65,74 @@ class HomeFragment : Fragment(), ItemChangeListener {
 
     override fun onItemChanged(item: MediaItem) = refresh()
 
-    /** 静默刷新：保留现有行和焦点，只更新数据 */
     private fun refresh() {
         stale = false
-        // 还没有行（之前加载失败或首页为空）：完整加载一次，有内容了才能显示出来
-        val adapter = rowsAdapter ?: return load()
-        viewLifecycleOwner.lifecycleScope.launch {
-            val server = host.server
-            val session = WatchNextManager.captureSession(server)
-            LumyApp.instance.awaitPendingReports()
-            val hubs = attempt { server.homeHubs() }.getOrNull() ?: return@launch
-            ensureActive()
-            val screen = _binding ?: return@launch
-            if (hubs.isNotEmpty()) {
-                adapter.update(hubs)
-                syncWatchNext(server, session, hubs)
-            } else {
-                // 服务端首页清空了，去掉旧卡片
+        layout?.let { cached ->
+            // Applying a changed layout invalidates the sidebar's previous card target.
+            if (cached.visible().map { it.id } != displayedIds) {
                 rowsAdapter = null
-                screen.rows.adapter = null
-                screen.heroTitle.text = ""
-                screen.state.showMessage(getString(R.string.home_empty))
-                syncWatchNext(server, session, emptyList())
+                display(cached)
             }
         }
+        load(silent = layout != null)
     }
 
     override fun onDestroyView() {
         rowsAdapter = null
+        layout = null
+        displayedIds = emptyList()
+        stale = false
         _binding = null
         super.onDestroyView()
     }
 
-    private fun load() {
-        binding.state.showLoading()
-        viewLifecycleOwner.lifecycleScope.launch {
+    private fun load(silent: Boolean = false) {
+        loadJob?.cancel()
+        if (!silent) binding.state.showLoading()
+        loadJob = viewLifecycleOwner.lifecycleScope.launch {
+            val app = LumyApp.instance
+            val id = app.currentEntry?.id ?: return@launch
             val server = host.server
             val session = WatchNextManager.captureSession(server)
+            if (silent) app.awaitPendingReports()
             val result = attempt { server.homeHubs() }
-            // A failed request can resume while the old home view is being replaced.
             ensureActive()
-            val screen = _binding ?: return@launch
+            if (_binding == null || app.currentEntry?.id != id) return@launch
             val hubs = result.getOrElse {
-                screen.state.showMessage(getString(R.string.load_failed, it.readableMessage()), getString(R.string.reconnect)) {
-                    host.reconnect()
-                }
+                if (!silent) binding.state.showMessage(getString(R.string.load_failed, it.readableMessage()),
+                    getString(R.string.reconnect)) { host.reconnect() }
                 return@launch
             }
+            // Launcher sync must always see the unfiltered server response.
             syncWatchNext(server, session, hubs)
-            if (hubs.isEmpty()) {
-                screen.state.showMessage(getString(R.string.home_empty))
-                return@launch
+            layout = hubs.takeIf { it.isNotEmpty() }?.let { HomeRows(app.settings, id, it) }
+            display(layout)
+        }
+    }
+
+    private fun display(rows: HomeRows?) {
+        val screen = binding
+        val visible = rows?.visible().orEmpty()
+        displayedIds = visible.map { it.id }
+        if (visible.isEmpty()) {
+            rowsAdapter = null
+            screen.rows.adapter = null
+            screen.heroTitle.text = ""
+            host.showBackdrop(null)
+            if (rows == null) screen.state.showMessage(getString(R.string.home_empty))
+            else screen.state.showMessage(getString(R.string.home_rows_hidden), getString(R.string.home_rows_visibility)) {
+                rows.pick(requireContext()) { if (_binding === screen) display(layout) }
             }
-            screen.state.hide()
-            rowsAdapter = HubRowAdapter(host.server, hubs, ::onItemFocused, host::openItem, host::showItemMenu)
-            screen.rows.adapter = rowsAdapter
-            // 进入首页时焦点放在第一行第一张卡片上
-            screen.rows.post {
-                if (_binding !== screen) return@post
-                val firstRow = screen.rows.getChildAt(0)?.findViewById<RecyclerView>(R.id.items)
-                firstRow?.post { if (_binding === screen) firstRow.getChildAt(0)?.requestFocus() }
-            }
+            return
+        }
+        screen.state.hide()
+        rowsAdapter?.let { return it.update(visible) }
+        rowsAdapter = HubRowAdapter(host.server, visible, ::onItemFocused, host::openItem, host::showItemMenu)
+        screen.rows.adapter = rowsAdapter
+        screen.rows.post {
+            if (_binding !== screen) return@post
+            val firstRow = screen.rows.getChildAt(0)?.findViewById<RecyclerView>(R.id.items)
+            firstRow?.post { if (_binding === screen) firstRow.getChildAt(0)?.requestFocus() }
         }
     }
 

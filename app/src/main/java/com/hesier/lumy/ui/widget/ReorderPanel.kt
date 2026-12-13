@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
@@ -25,6 +26,7 @@ class ReorderPanel(
     context: Context,
     private val title: String,
     items: List<Pair<String, String>>,
+    private val hint: String? = null,
     private val onDone: (List<String>) -> Unit,
 ) : Dialog(context, R.style.Theme_Lumy_Panel) {
 
@@ -41,6 +43,8 @@ class ReorderPanel(
             setGravity(Gravity.END)
         }
         b.title.text = title
+        b.hint.text = hint
+        b.hint.visibility = if (hint.isNullOrEmpty()) View.GONE else View.VISIBLE
         list = b.list
         list.layoutManager = LinearLayoutManager(context)
         list.itemAnimator = null

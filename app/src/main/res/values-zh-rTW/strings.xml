@@ -271,6 +271,16 @@
     <string name="settings_audio_delay_detail">藍牙喇叭或擴大機有延遲時調整，對所有影片有效</string>
     <string name="cancel">取消</string>
 
+    <string name="home_rows">首頁配置</string>
+    <string name="home_rows_detail">設定目前伺服器首頁顯示的項目及順序</string>
+    <string name="home_rows_visibility">顯示內容</string>
+    <string name="home_rows_order">調整順序</string>
+    <string name="home_rows_reset">還原預設</string>
+    <string name="home_rows_reset_title">還原預設首頁配置</string>
+    <string name="home_rows_reset_confirm">確認還原</string>
+    <string name="home_rows_reset_done">已還原預設首頁配置</string>
+    <string name="home_rows_hidden">首頁內容已全部隱藏</string>
+    <string name="reorder_hint">確認鍵拿起或放下，上下鍵移動</string>
     <string name="home_empty">這裡還什麼都沒有</string>
     <string name="load_failed">載入失敗：%1$s</string>
     <string name="reconnect">重新連線</string>

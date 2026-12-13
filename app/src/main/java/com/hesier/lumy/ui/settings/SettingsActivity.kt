@@ -206,7 +206,7 @@ class SettingsActivity : ThemedActivity() {
         val positionLabels = listOf(R.string.subtitle_position_low, R.string.subtitle_position_normal, R.string.subtitle_position_high, R.string.subtitle_position_higher)
             .map(::getString)
         sections = listOf(
-            listOf(
+            listOfNotNull(
             Row(getString(R.string.settings_language), languageLabel(settings.language)) {
                 val languages = AppLanguage.entries
                 OptionsPanel(this, getString(R.string.settings_language), languages.map { Option(languageLabel(it), selected = it == settings.language) }) {
@@ -239,6 +239,11 @@ class SettingsActivity : ThemedActivity() {
                 else R.string.settings_sidebar_detail,
             )) { pickSidebarItems() },
             Row(getString(R.string.settings_sidebar_order), "", getString(R.string.settings_sidebar_order_detail)) { reorderSidebar() },
+            app.currentEntry?.let { entry ->
+                Row(getString(R.string.home_rows), "", getString(R.string.home_rows_detail)) {
+                    HomeRowSettings(this, entry.id).show()
+                }
+            },
             Row(getString(R.string.settings_detail_cast), onOff(settings.detailShowCast)) {
                 settings.detailShowCast = !settings.detailShowCast
                 render()

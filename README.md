@@ -21,6 +21,7 @@ A remote-friendly media client for Android TV, Android boxes and projectors, wit
   - HTTPS servers with Let's Encrypt certificates also work on Android 5.0–7.0, whose built-in trust store is too old (see [TLS compatibility](docs/tls-compatibility.md))
   - Add multiple servers (even the same server more than once), switch between them at the top of the sidebar, and rename or remove them in Settings
 - **Browsing**: home hubs (Continue Watching, Recently Added, …), library grids with filters, sorting and an A–Z index, search, collections, playlists, cast filmographies and "More Like This"
+  - In Settings › Interface › Home layout, show, hide, reorder or reset rows for the current server. New rows follow your custom order. Hiding Continue Watching leaves Android TV Watch Next unchanged.
   - Choose **Enter with phone** beside the search box and scan the QR code on the same LAN. Sending a title focuses the first result without starting playback.
   - Up and Down restore the last selected card in each search row. Press Right on a row's last preview card to reach View all, which supports pagination, retry, and focus restoration on return. Plex expands its search until the server confirms completeness; unsupported or capped responses show an error instead of incomplete results.
 - **Details**: movies, shows, seasons and episodes, version selection, mark as watched / unwatched
@@ -43,7 +44,7 @@ A remote-friendly media client for Android TV, Android boxes and projectors, wit
 - **Backup and restore**: Settings › About › Backup and restore saves settings, servers with login sessions, and track selections to a `.lumy` file. Leave the backup password empty to save without encryption, or set a password to encrypt it. Transfer it using a phone on the same LAN or the system file picker / USB drive. Restore is also available on the initial server setup screen. Preview and choose what to replace; device-specific settings are excluded from restoration by default. Keep any password you set: it cannot be recovered. Expired login sessions still require signing in again.
 - **Languages**: English, Simplified Chinese and Traditional Chinese, following the system language or chosen in Settings
 
-Per-server quality overrides are restored with servers. Older versions may reject backups containing these overrides.
+Home layouts and quality overrides are restored with servers. Older versions may reject backups containing these preferences.
 
 File / USB backup transfer requires a system document picker. Some TV systems only provide a placeholder; use phone transfer on these devices.
 

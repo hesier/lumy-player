@@ -42,6 +42,7 @@ class BackupStoreTest(base: Context) {
         reset(); preservesSessionsAndExcludesDeviceIdentity()
         reset(); roundTripsWatchNextPreference()
         reset(); restoresQualityByScope()
+        reset(); restoresHomeRowsByServer()
         reset(); roundTripsEveryServerKind()
         roundTripsBackupFiles()
         reset(); preservesLegacySessionDeviceAssociation()
@@ -127,6 +128,29 @@ class BackupStoreTest(base: Context) {
         check(settings.defaultQuality == 4 && settings.serverQualityOverride(id) == 0)
         store.restore(inherited, RestoreOptions(settings = false, servers = true))
         check(settings.defaultQuality == 4 && settings.serverQualityOverride(id) == null)
+    }
+
+    private fun restoresHomeRowsByServer() {
+        val settings = com.hesier.lumy.data.Settings(context)
+        val id = "saved-a"
+        val defaults = store.inspect(store.export())
+        val order = listOf("latest.movies,4K", "resume", "latest.劇集")
+        val hidden = setOf("resume", "latest.movies,4K")
+        settings.setHomeRowOrder(id, order)
+        settings.setHiddenHomeRows(id, hidden)
+        check(settings.homeRowOrder("other").isEmpty() && settings.hiddenHomeRows("other").isEmpty())
+        val customized = store.inspect(store.export())
+        settings.resetHomeRows(id)
+        store.restore(customized, RestoreOptions(settings = true, servers = false))
+        check(settings.homeRowOrder(id).isEmpty() && settings.hiddenHomeRows(id).isEmpty())
+        store.restore(customized, RestoreOptions(settings = false, servers = true))
+        check(settings.homeRowOrder(id) == order && settings.hiddenHomeRows(id) == hidden)
+        store.restore(defaults, RestoreOptions(settings = false, servers = true))
+        check(settings.homeRowOrder(id).isEmpty() && settings.hiddenHomeRows(id).isEmpty())
+        settings.setHomeRowOrder(id, order)
+        settings.setHiddenHomeRows(id, hidden)
+        settings.forgetServer(id)
+        check(settings.homeRowOrder(id).isEmpty() && settings.hiddenHomeRows(id).isEmpty())
     }
 
     private fun roundTripsEveryServerKind() {
@@ -215,6 +239,8 @@ class BackupStoreTest(base: Context) {
             { it.getJSONObject("settings").put("hold_speed", "2.0") },
             { it.getJSONObject("settings").put("default_quality", 999) },
             { it.getJSONObject("serverSettings").getJSONObject("saved-a").put("default_quality", -1) },
+            { it.getJSONObject("serverSettings").getJSONObject("saved-a").put("hidden_home_rows", JSONArray().put(1)) },
+            { it.getJSONObject("serverSettings").getJSONObject("saved-a").put("home_row_order", "[1]") },
             { it.getJSONObject("settings").put("client_id", "injected") },
             { it.getJSONArray("servers").getJSONObject(0).put("kind", "UNKNOWN") },
             { it.getJSONArray("servers").getJSONObject(0).remove("serverId") },

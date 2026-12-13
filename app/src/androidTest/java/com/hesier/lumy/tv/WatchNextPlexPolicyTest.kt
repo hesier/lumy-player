@@ -28,6 +28,7 @@ import kotlin.coroutines.intrinsics.COROUTINE_SUSPENDED
 class WatchNextPlexPolicyTest(private val base: Context) {
     private val app get() = LumyApp.instance
     private val serverField = LumyApp::class.java.getDeclaredField("server").apply { isAccessible = true }
+    private val serverIdField = LumyApp::class.java.getDeclaredField("cachedServerId").apply { isAccessible = true }
     private val resume = item("plex-policy-resume")
     private var pendingHome: CompletableDeferred<Continuation<Any?>>? = null
     private var homeCalls = 0
@@ -37,6 +38,7 @@ class WatchNextPlexPolicyTest(private val base: Context) {
         val context = WatchNextTestContext(base)
         val originalId = app.store.currentId
         val originalServer = serverField.get(app)
+        val originalCacheId = serverIdField.get(app)
         val originalEnabled = app.settings.watchNextEnabled
         val originalAutoSignIn = app.settings.plexHomeAutoSignIn
         val entries = ServerKind.entries.map { kind ->
@@ -49,8 +51,7 @@ class WatchNextPlexPolicyTest(private val base: Context) {
             app.settings.watchNextEnabled = true
             app.settings.plexHomeAutoSignIn = true
             val plex = select(context, entries.single { it.kind == ServerKind.PLEX })
-            WatchNextManager.refresh(context)
-            assertCards(context, resume.id)
+            checkHomeLayout(context, entries.single { it.kind == ServerKind.PLEX }.id)
             rejectsLateResponses(context, plex, reopenBeforeResponse = false)
             rejectsLateResponses(context, plex, reopenBeforeResponse = true)
             globalDisableWins(context, plex)
@@ -67,6 +68,7 @@ class WatchNextPlexPolicyTest(private val base: Context) {
                 app.settings.watchNextEnabled = originalEnabled
                 app.settings.plexHomeAutoSignIn = originalAutoSignIn
                 serverField.set(app, originalServer)
+                serverIdField.set(app, originalCacheId)
                 WatchNextManager.onServerChanged(context)
                 check(app.getSharedPreferences("session", Context.MODE_PRIVATE).edit().commit())
                 check(app.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().commit())
@@ -74,10 +76,36 @@ class WatchNextPlexPolicyTest(private val base: Context) {
         }
     }
 
+    private suspend fun checkHomeLayout(context: WatchNextTestContext, id: String) {
+        val resumeHub = hubs(listOf(resume)).single()
+        fun row(key: String) = resumeHub.copy(id = key, title = key, label = null)
+        val cinema = row("cinema")
+        val shows = row("shows")
+        val all = listOf(resumeHub, cinema, shows)
+        try {
+            app.settings.setHiddenHomeRows(id, setOf("resume"))
+            val layout = com.hesier.lumy.ui.home.HomeRows(app.settings, id, all)
+            check(layout.visible() == listOf(cinema, shows))
+            layout.saveOrder(layout.entries(context).reversed().map { it.first })
+            check(layout.visible() == listOf(shows, cinema))
+            WatchNextManager.refresh(context)
+            assertCards(context, resume.id)
+            val extra = row("new")
+            val fallback = resumeHub.copy(id = "onDeck")
+            val changed = com.hesier.lumy.ui.home.HomeRows(app.settings, id, listOf(extra, fallback, cinema, shows))
+            check(changed.visible() == listOf(shows, cinema, extra))
+            app.settings.setHiddenHomeRows(id, emptySet())
+            check(changed.visible() == listOf(fallback, shows, cinema, extra))
+        } finally {
+            app.settings.resetHomeRows(id)
+        }
+    }
+
     private suspend fun select(context: WatchNextTestContext, entry: SavedServer): MediaServer {
         app.store.currentId = entry.id
         val server = fakeServer(entry.session)
         serverField.set(app, server)
+        serverIdField.set(app, entry.id)
         WatchNextManager.onServerChanged(context)
         WatchNextAccess.run(context) {}.getOrThrow()
         return server
