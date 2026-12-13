@@ -179,6 +179,9 @@
     <string name="subtitle_size_xlarge">特大</string>
 
     <string name="search_hint">搜索电影、剧集</string>
+    <string name="phone_search_hint">输入片名，在电视上搜索。请使用可信的局域网。</string>
+    <string name="phone_search_sent">已发送，请在电视上查看搜索结果。</string>
+    <string name="phone_search_error">发送失败，请检查关键词或重新扫码。</string>
     <string name="search_empty">没有找到“%1$s”</string>
     <string name="search_movies">电影</string>
     <string name="search_shows">电视节目</string>

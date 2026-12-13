@@ -19,7 +19,8 @@
 
             <EditText
                 android:id="@+id/query"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="match_parent"
                 android:background="@drawable/search_field_bg"
                 android:drawableStart="@drawable/ic_search"
@@ -33,6 +34,15 @@
                 android:textColor="@color/text_primary"
                 android:textColorHint="@color/text_tertiary"
                 android:textSize="17sp" />
+
+            <TextView
+                android:id="@+id/phoneSearch"
+                style="@style/Button.Lumy"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_marginStart="12dp"
+                android:nextFocusLeft="@id/query"
+                android:text="@string/phone_input_title" />
         </LinearLayout>
 
         <FrameLayout

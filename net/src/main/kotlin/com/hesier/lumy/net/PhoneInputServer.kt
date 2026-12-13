@@ -14,12 +14,28 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 
 /** Short-lived, single-use LAN receiver. Credentials never appear in URLs or responses. */
-class PhoneInputServer(
+class PhoneInputServer private constructor(
     address: InetAddress,
     private val page: String,
-    private val onReceived: (ServerInput) -> Unit,
-    lifetimeMillis: Long = 300_000,
+    private val onReceived: ((ServerInput) -> Unit)?,
+    private val onQuery: ((String) -> Unit)?,
+    lifetimeMillis: Long,
 ) : Closeable {
+    constructor(
+        address: InetAddress,
+        page: String,
+        onReceived: (ServerInput) -> Unit,
+        lifetimeMillis: Long = DEFAULT_LIFETIME_MS,
+    ) : this(address, page, onReceived, null, lifetimeMillis)
+
+    companion object {
+        private const val DEFAULT_LIFETIME_MS = 300_000L
+        const val MAX_QUERY_LENGTH = 256
+
+        fun search(address: InetAddress, page: String, onQuery: (String) -> Unit) =
+            PhoneInputServer(address, page, null, onQuery, DEFAULT_LIFETIME_MS)
+    }
+
     data class ServerInput(
         val address: String,
         val username: String,
@@ -126,6 +142,14 @@ class PhoneInputServer(
             require(pairs.map { it.first }.toSet().size == pairs.size)
             pairs.toMap()
         } catch (_: Exception) { return respond(socket, 400) }
+        if (onQuery != null) {
+            val query = fields["query"].orEmpty().trim()
+            if (fields.size != 1 || query.length !in 1..MAX_QUERY_LENGTH || query.any { it.isISOControl() }) {
+                return respond(socket, 400)
+            }
+            return consume(socket) { onQuery(query) }
+        }
+        if ("query" in fields) return respond(socket, 400)
         val address = fields["address"].orEmpty().trim()
         val username = fields["username"].orEmpty().trim()
         val password = fields["password"].orEmpty()
@@ -143,11 +167,15 @@ class PhoneInputServer(
         } catch (_: IllegalArgumentException) {
             return respond(socket, 400)
         }
+        consume(socket) { checkNotNull(onReceived)(ServerInput(address, username, password, name, proxy)) }
+    }
+
+    private fun consume(socket: Socket, deliver: () -> Unit) {
         if (closed || System.nanoTime() >= deadline) return respond(socket, 410)
         // Consume before invoking the UI, so queued requests cannot overwrite the first submission.
         closed = true
         listener.close()
-        try { respond(socket, 200) } finally { onReceived(ServerInput(address, username, password, name, proxy)) }
+        try { respond(socket, 200) } finally { deliver() }
     }
 
     private fun parseProxy(fields: Map<String, String>): ProxyInput? {

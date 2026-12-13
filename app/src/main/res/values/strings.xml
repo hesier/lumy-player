@@ -197,6 +197,9 @@
     <string name="subtitle_size_xlarge">Extra large</string>
 
     <string name="search_hint">Search movies and shows</string>
+    <string name="phone_search_hint">Enter a title to search on your TV. Use a trusted LAN.</string>
+    <string name="phone_search_sent">Search sent. Check the results on your TV.</string>
+    <string name="phone_search_error">Could not send. Check your search or scan a new code.</string>
     <string name="search_empty">No results for “%1$s”</string>
     <string name="search_movies">Movies</string>
     <string name="search_shows">TV Shows</string>

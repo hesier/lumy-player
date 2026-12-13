@@ -38,6 +38,7 @@ class SearchFragment : Fragment(), ItemChangeListener {
     private var searchJob: Job? = null
     private var adapter: HubRowAdapter? = null
     private var requestVersion = 0
+    private var phoneDialog: PhoneSearchDialog? = null
     private var resultQuery = ""
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -54,9 +55,11 @@ class SearchFragment : Fragment(), ItemChangeListener {
                     null
                 }
                 View.FOCUS_LEFT -> binding.query.focusSearch(direction)
+                View.FOCUS_RIGHT -> binding.phoneSearch
                 else -> null
             }
         }
+        binding.phoneSearch.setOnClickListener { showPhoneSearch() }
         binding.query.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -76,6 +79,30 @@ class SearchFragment : Fragment(), ItemChangeListener {
             binding.query.requestFocus()
             showKeyboard()
         }
+    }
+
+    private fun showPhoneSearch() {
+        if (phoneDialog?.isShowing == true) return
+        hideKeyboard()
+        phoneDialog = PhoneSearchDialog(requireActivity()) { query ->
+            // A repeated phone search should start at the first card too.
+            binding.rows.adapter = null
+            adapter = null
+            binding.query.requestFocus()
+            binding.query.setText(query)
+            binding.query.setSelection(query.length)
+            hideKeyboard()
+            schedule(query, 0, focusResults = true)
+        }.apply {
+            setOnDismissListener { if (phoneDialog === this) phoneDialog = null }
+            show()
+        }
+    }
+
+    override fun onStop() {
+        phoneDialog?.dismiss()
+        phoneDialog = null
+        super.onStop()
     }
 
     override fun onDestroyView() {

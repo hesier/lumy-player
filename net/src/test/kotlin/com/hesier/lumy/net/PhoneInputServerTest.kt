@@ -41,6 +41,29 @@ class PhoneInputServerTest {
         }
     }
 
+    @Test fun `search accepts only one nonblank keyword and consumes the code once`() {
+        val queries = LinkedBlockingQueue<String>()
+        PhoneInputServer.search(InetAddress.getByName("127.0.0.1"), "search") { queries.offer(it) }.use { s ->
+            assertTrue(request(s, body = "query=test", token = "wrong").startsWith("HTTP/1.1 403"))
+            for (body in listOf("query=++", "query=a%0Ab", "query=a&query=b", "query=x&password=y",
+                "address=example.com&username=user", "query=" + "x".repeat(257))) {
+                assertTrue(request(s, body = body).startsWith("HTTP/1.1 400"))
+            }
+            assertTrue(queries.isEmpty())
+            val query = "流浪地球 + A&B"
+            val response = request(s, body = "query=" + URLEncoder.encode(" $query ", "UTF-8"))
+            assertTrue(response.startsWith("HTTP/1.1 200"))
+            assertEquals(query, queries.poll(2, TimeUnit.SECONDS))
+            assertFalse(s.isRunning)
+            assertTrue(runCatching { request(s, body = "query=again") }.isFailure)
+        }
+    }
+
+    @Test fun `login rejects search fields`() = server().use { s ->
+        assertTrue(request(s, body = "address=example.com&username=user&query=x").startsWith("HTTP/1.1 400"))
+        assertTrue(received.isEmpty())
+    }
+
     @Test fun `page is local and not cacheable`() = server().use { s ->
         val token = URI(s.url).fragment
         assertTrue(token.matches(Regex("[A-Za-z0-9_-]{12}")))

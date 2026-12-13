@@ -13,11 +13,21 @@ import kotlinx.coroutines.launch
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
-internal class PhoneInputPanel(
+internal class PhoneInputPanel private constructor(
     private val activity: FragmentActivity,
-    private val kind: ServerKind,
-    private val onReceived: (PhoneInputServer.ServerInput) -> Unit,
+    private val open: (Inet4Address, (() -> Unit) -> Unit) -> PhoneInputServer,
 ) {
+    constructor(activity: FragmentActivity, kind: ServerKind, onReceived: (PhoneInputServer.ServerInput) -> Unit) :
+        this(activity, { address, deliver ->
+            PhoneInputServer(address, phoneInputPage(activity, kind), { input -> deliver { onReceived(input) } })
+        })
+
+    companion object {
+        fun search(activity: FragmentActivity, onQuery: (String) -> Unit) = PhoneInputPanel(activity) { address, deliver ->
+            PhoneInputServer.search(address, phoneSearchPage(activity)) { query -> deliver { onQuery(query) } }
+        }
+    }
+
     private var server: PhoneInputServer? = null
     private var expiry: Job? = null
 
@@ -27,15 +37,15 @@ internal class PhoneInputPanel(
         b.qr.visibility = View.VISIBLE
         try {
             lateinit var receiver: PhoneInputServer
-            receiver = PhoneInputServer(lanAddress(), phoneInputPage(activity, kind), { input ->
+            receiver = open(lanAddress()) { deliver ->
                 activity.runOnUiThread {
                     if (server === receiver && !activity.isFinishing && !activity.isDestroyed) {
                         expiry?.cancel()
                         showStatus(b, R.string.phone_input_received)
-                        onReceived(input)
+                        deliver()
                     }
                 }
-            })
+            }
             server = receiver
             b.qr.setImageBitmap(qrBitmap(receiver.url))
             expiry = activity.lifecycleScope.launch {

@@ -179,6 +179,9 @@
     <string name="subtitle_size_xlarge">特大</string>
 
     <string name="search_hint">搜尋電影、影集</string>
+    <string name="phone_search_hint">輸入片名，在電視上搜尋。請使用可信任的區域網路。</string>
+    <string name="phone_search_sent">已傳送，請在電視上查看搜尋結果。</string>
+    <string name="phone_search_error">傳送失敗，請檢查關鍵字或重新掃碼。</string>
     <string name="search_empty">找不到「%1$s」</string>
     <string name="search_movies">電影</string>
     <string name="search_shows">電視節目</string>
