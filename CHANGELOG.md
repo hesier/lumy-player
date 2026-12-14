@@ -4,6 +4,24 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release has a `## <versionName> - <date>` section here and in the Chinese changelog. The release workflow uses both sections as the GitHub release notes, so add them before tagging. Changes that are not released yet go under `## Unreleased`; rename it to the new version when you bump `versionName`.
 
+## 0.6.9 - 2026-12-14
+
+### Home layout & per-server quality
+
+- Added **Settings → Interface → Home layout** to show, hide, reorder, or reset Home sections per server, with backup and restore support. Hiding Continue Watching does not affect Android TV Watch Next cards.
+- Added **Current server default quality** under **Settings → Compatibility** so each server can override or inherit the global default quality, saved and restored with server backups.
+
+### Phone QR search
+
+- Select **Enter with phone** beside the search box and scan the one-time QR code on the same LAN to send a title to the TV and focus the first result.
+
+### Fixes & polish
+
+- Report current playback progress before switching media versions.
+- Fixed subtitle switching, playlist boundary handling, filtered library paging, stale search/proxy results, and applied track reporting.
+- Indexed fnOS catalog IDs and reused filtered results to avoid redundant lookups.
+- Improved settings panel back navigation and focus restoration (Home layout, sidebar reorder, and server management), moved reorder instructions into the reorder panel, and simplified settings copy.
+
 ## 0.6.8 - 2026-12-03
 
 ### Server proxies
