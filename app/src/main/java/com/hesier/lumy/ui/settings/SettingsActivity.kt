@@ -459,7 +459,8 @@ class SettingsActivity : ThemedActivity() {
     }
 
     /** 服务器的操作：切换过去、（Plex）在账号下重新选择、重命名、删除 */
-    private fun manageServer(server: SavedServer, current: Boolean) {
+    private fun manageServer(server: SavedServer, current: Boolean, focus: Int = 0) {
+        if (isFinishing || isDestroyed) return
         val actions = buildList<Pair<String, () -> Unit>> {
             if (!current) {
                 add(getString(R.string.server_switch) to {
@@ -476,35 +477,52 @@ class SettingsActivity : ThemedActivity() {
                 })
             }
             val proxy = settings.serverProxy(server.id)
+            val proxyIndex = size
             add(proxy.summary(this@SettingsActivity) to {
+                var saved = false
                 NetworkProxyForm(this@SettingsActivity, proxy, { app.testServerProxy(server, it) }) { policy ->
+                    saved = true
                     app.setServerProxy(server.id, policy)
                     render()
+                }.apply {
+                    setOnDismissListener { if (!saved) manageServer(server, current, proxyIndex) }
                 }.show()
             })
-            add(getString(R.string.server_rename) to { renameServer(server) })
-            add(getString(R.string.server_remove) to { confirmRemove(server) })
+            val renameIndex = size
+            add(getString(R.string.server_rename) to { renameServer(server, current, renameIndex) })
+            val removeIndex = size
+            add(getString(R.string.server_remove) to { confirmRemove(server, current, removeIndex) })
         }
-        OptionsPanel(this, server.displayName, actions.map { Option(it.first) }) { i -> actions[i].second() }.show()
+        OptionsPanel(this, server.displayName, actions.map { Option(it.first) }) { i -> actions[i].second() }
+            .withInitialFocus(focus)
+            .show()
     }
 
     /** 留空保存则恢复服务端返回的名称；改的是当前服务器时首页回来会按列表变化重建，侧边栏的名字跟着更新 */
-    private fun renameServer(server: SavedServer) {
+    private fun renameServer(server: SavedServer, current: Boolean, returnFocus: Int) {
+        var submitted = false
         InputPanel(this, getString(R.string.server_rename), server.customName.orEmpty(), server.session.name, getString(R.string.server_rename_save)) {
+            submitted = true
             app.renameServer(server.id, it)
             render()
+        }.apply {
+            setOnDismissListener { if (!submitted) manageServer(server, current, returnFocus) }
         }.show()
     }
 
     /** 删除要再确认一次，默认焦点在“取消”上，避免遥控器误触 */
-    private fun confirmRemove(server: SavedServer) {
-        val options = listOf(Option(getString(R.string.cancel), selected = true), Option(getString(R.string.server_remove_confirm)))
+    private fun confirmRemove(server: SavedServer, current: Boolean, returnFocus: Int) {
+        var removed = false
+        val options = listOf(Option(getString(R.string.cancel)), Option(getString(R.string.server_remove_confirm)))
         OptionsPanel(this, getString(R.string.server_remove), options) { i ->
             if (i != 1) return@OptionsPanel
+            removed = true
             val wasCurrent = app.currentEntry?.id == server.id
             app.removeServer(server.id)
             // 删的是当前服务器（或删完了）就重新打开首页：会换到下一台，或者进入添加服务器
             if (wasCurrent) HomeActivity.restart(this) else render()
+        }.apply {
+            setOnDismissListener { if (!removed) manageServer(server, current, returnFocus) }
         }.show()
     }
 
@@ -589,7 +607,11 @@ class SettingsActivity : ThemedActivity() {
             val ordered = Settings.applyOrder(entries, settings.sidebarOrder(entryId)) { it.first }
             val hidden = settings.hiddenSidebarItems(entryId)
             val visible = ordered.filterNot { it.first in hidden }
-            ReorderPanel(this@SettingsActivity, getString(R.string.settings_sidebar_order), visible) { ids ->
+            if (visible.isEmpty()) {
+                Toast.makeText(this@SettingsActivity, R.string.settings_sidebar_empty, Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            ReorderPanel(this@SettingsActivity, getString(R.string.settings_sidebar_order), visible, getString(R.string.reorder_hint)) { ids ->
                 // 隐藏的项不参与排序但留在原位，显示中的项按新顺序填回原来的位置；取消隐藏后回到原处
                 val next = ids.iterator()
                 settings.setSidebarOrder(entryId, ordered.map { if (it.first in hidden) it.first else next.next() })

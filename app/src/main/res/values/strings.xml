@@ -88,16 +88,17 @@
     <string name="settings_sidebar_detail">Choose libraries and playlists to show in the home sidebar</string>
     <string name="sidebar_all">All</string>
     <string name="settings_sidebar_order">Sidebar order</string>
-    <string name="settings_sidebar_order_detail">Press OK to pick up an item, Up/Down to move it, OK again to drop it, Back when done. On touch, tap an item, then tap where it should go</string>
+    <string name="settings_sidebar_order_detail">Reorder visible sidebar items for this server</string>
+    <string name="settings_sidebar_empty">All sidebar items are hidden</string>
     <string name="settings_detail_cast">Show cast on details page</string>
     <string name="settings_detail_similar">Show “More like this” on details page</string>
     <string name="settings_detail_file_info">Show file info on details page</string>
     <string name="settings_watch_next">Home screen Continue Watching</string>
-    <string name="settings_watch_next_detail">Show cards on supported TV home screens. Turning this off removes all Lumy cards and stops publishing new ones.</string>
+    <string name="settings_watch_next_detail">Show Continue Watching cards on supported TV home screens; turning off clears them</string>
     <string name="settings_watch_next_refresh">Refresh home screen cards</string>
-    <string name="settings_watch_next_refresh_detail">Sync Continue Watching from the current server. Enable home screen Continue Watching first.</string>
+    <string name="settings_watch_next_refresh_detail">Sync Continue Watching from the current server (requires home screen Continue Watching)</string>
     <string name="settings_watch_next_clear">Clear home screen cards</string>
-    <string name="settings_watch_next_clear_detail">Remove all Lumy cards. While enabled, playback or refresh may create them again.</string>
+    <string name="settings_watch_next_clear_detail">Remove all Lumy cards; playback or refresh may recreate them while enabled</string>
     <string name="settings_watch_next_refreshed">Home screen cards refreshed</string>
     <string name="settings_watch_next_cleared">Home screen cards cleared</string>
     <string name="settings_watch_next_disabled">Enable home screen Continue Watching before refreshing</string>
@@ -111,7 +112,7 @@
     <string name="settings_inherit_quality">Use global setting (%1$s)</string>
     <string name="settings_default_quality">Default quality</string>
     <string name="settings_allow_software_video_decoding">Allow software video decoding</string>
-    <string name="settings_allow_software_video_decoding_detail">Software decode ≤1080p H.264 / RV40 SDR if hardware is unavailable; smoothness varies by device.</string>
+    <string name="settings_allow_software_video_decoding_detail">Software decode ≤1080p H.264 / RV40 SDR when hardware is unavailable; smoothness varies</string>
     <string name="settings_passthrough">Audio passthrough</string>
     <string name="settings_passthrough_detail">Turn on when using an AV receiver so it decodes Dolby/DTS audio. Speed can\'t be changed while a track is passed through</string>
     <string name="settings_auto_next">Autoplay next episode</string>
@@ -121,7 +122,7 @@
     <string name="settings_subtitle_position">Subtitle position</string>
     <string name="settings_subtitle_position_detail">For widescreen films, choose Low to show subtitles in the black bar below the picture</string>
     <string name="settings_subtitle_background">Subtitle background</string>
-    <string name="settings_subtitle_background_detail">Dark text subtitle background; position/background do not affect ASS or image subtitles.</string>
+    <string name="settings_subtitle_background_detail">Dark background behind text subtitles; does not affect ASS or image subtitles</string>
     <string name="subtitle_position_low">Low</string>
     <string name="subtitle_position_normal">Normal</string>
     <string name="subtitle_position_high">High</string>
@@ -133,9 +134,9 @@
     <string name="video_scale_zoom">Zoom</string>
     <string name="video_scale_fill">Stretch</string>
     <string name="settings_audio_language">Preferred audio language</string>
-    <string name="settings_audio_language_detail">Prefer this language. Manual choices take priority when audio memory is enabled.</string>
+    <string name="settings_audio_language_detail">Prefer this language; manual choices take priority when audio memory is enabled</string>
     <string name="settings_subtitle_mode">Default subtitles</string>
-    <string name="settings_subtitle_mode_detail">Manual primary subtitle choices take priority when subtitle memory is enabled.</string>
+    <string name="settings_subtitle_mode_detail">Manual primary subtitle choices take priority when subtitle memory is enabled</string>
     <string name="settings_subtitle_language">Preferred subtitle language</string>
     <string name="settings_subtitle_language_detail">Used when Default subtitles is Preferred language or Forced only. Simplified and Traditional Chinese are told apart by the subtitle title</string>
     <string name="track_memory_cleared">Cleared</string>
@@ -284,7 +285,7 @@
     <string name="info_show">Show playback info</string>
     <string name="info_hide">Hide playback info</string>
     <string name="settings_frame_rate">Match refresh rate</string>
-    <string name="settings_frame_rate_detail">Match video frame rate; requires display support. Switching may briefly blank the screen.</string>
+    <string name="settings_frame_rate_detail">Match video frame rate when supported; switching may briefly blank the screen</string>
     <string name="settings_audio_delay">Audio delay</string>
     <string name="settings_audio_delay_detail">Adjust when a Bluetooth speaker or AV receiver lags. Applies to all videos</string>
     <string name="cancel">Cancel</string>
@@ -346,9 +347,9 @@
     <string name="settings_allow_transcode">Allow server transcoding</string>
     <string name="settings_allow_transcode_detail">When off, Direct Play only; unsupported files show an error</string>
     <string name="settings_display_hdr">TV supports HDR</string>
-    <string name="settings_display_hdr_detail">When off, convert to 1080p SDR. Requires transcoding and server tone mapping.</string>
+    <string name="settings_display_hdr_detail">Convert to 1080p SDR when off; requires transcoding and server tone mapping</string>
     <string name="settings_allow_burn">Allow server subtitle burn-in</string>
-    <string name="settings_allow_burn_detail">Allow subtitle burn-in; Plex also burns unsupported subtitles during video transcoding.</string>
+    <string name="settings_allow_burn_detail">Allow subtitle burn-in; Plex still burns unsupported subtitles while transcoding</string>
     <string name="player_error">Playback failed: %1$s</string>
     <string name="player_back_again_exit">Press Back again to exit</string>
     <string name="player_fallback">This device can\'t play the file directly. Switched to server transcoding</string>
@@ -451,20 +452,20 @@
     <string name="subtitle_color_gray">Light gray</string>
     <string name="secondary_subtitle_size_percent">%1$d%% of primary subtitle size</string>
     <string name="settings_remember_audio">Remember manual audio choices</string>
-    <string name="settings_remember_audio_detail">Remember tracks for each file and languages for each show. Turning this off keeps existing memories but stops using and updating them.</string>
+    <string name="settings_remember_audio_detail">Remember audio choices per file and show; turning off keeps saved choices</string>
     <string name="settings_remember_subtitles">Remember manual subtitle choices</string>
-    <string name="settings_remember_subtitles_detail">Remember primary subtitles per file/show, including Off. Disabling keeps saved choices.</string>
+    <string name="settings_remember_subtitles_detail">Remember primary subtitles per file and show (including Off); turning off keeps saved choices</string>
     <string name="settings_clear_audio_memory">Clear audio memories</string>
-    <string name="settings_clear_audio_memory_detail">Forget audio choices for all files and shows on this device. Subtitle memories and the memory switch stay unchanged.</string>
+    <string name="settings_clear_audio_memory_detail">Forget all remembered audio choices on this device</string>
     <string name="settings_clear_subtitle_memory">Clear subtitle memories</string>
-    <string name="settings_clear_subtitle_memory_detail">Forget primary subtitle choices for all files and shows on this device. Audio memories and the memory switch stay unchanged.</string>
+    <string name="settings_clear_subtitle_memory_detail">Forget all remembered subtitle choices on this device</string>
     <string name="settings_seek_forward">Seek forward duration</string>
     <string name="settings_seek_back">Seek back duration</string>
     <string name="settings_progress_time">Progress bar right-side time</string>
     <string name="progress_time_total">Total duration</string>
     <string name="progress_time_remaining">Remaining duration</string>
     <string name="settings_hold_speed">Hold-to-speed rate</string>
-    <string name="settings_hold_speed_detail">Hide controls, hold OK to speed up; release to restore. No passthrough.</string>
+    <string name="settings_hold_speed_detail">Hold OK when controls are hidden to speed up; unavailable with audio passthrough</string>
     <string name="playback_speed_value">%1$s×</string>
     <string name="player_hold_speed">%1$s× · Release OK to restore speed</string>
 
@@ -497,7 +498,7 @@
     <string name="backup_title">Backup and restore</string>
     <string name="backup_create">Create backup</string>
     <string name="backup_restore">Restore backup</string>
-    <string name="backup_create_detail">Save settings, servers with login sessions, and track selections. Password protection is optional.</string>
+    <string name="backup_create_detail">Save settings, servers, login sessions and track choices with optional password encryption</string>
     <string name="backup_restore_detail">Preview a backup and choose what to replace.</string>
     <string name="backup_password">Backup password</string>
     <string name="backup_password_repeat">Repeat password</string>
@@ -574,9 +575,9 @@
     <string name="danmaku_offset_later">%1$.1f seconds later</string>
     <string name="danmaku_offset_hint">Left / down: 0.5 seconds earlier\nRight / up: 0.5 seconds later\nRange: ±60 seconds. Press OK or Back to close.</string>
     <string name="danmaku_auto_reduce">Automatically reduce density</string>
-    <string name="danmaku_auto_reduce_detail">Temporarily show fewer comments under sustained load, then gradually recover. Your selected density stays unchanged.</string>
+    <string name="danmaku_auto_reduce_detail">Temporarily show fewer comments under load, then gradually recover</string>
     <string name="danmaku_restore_defaults">Restore danmaku defaults</string>
-    <string name="danmaku_restore_detail">Reset danmaku preferences only.</string>
+    <string name="danmaku_restore_detail">Reset danmaku preferences only</string>
     <string name="danmaku_restore_confirm">Restore defaults</string>
     <string name="danmaku_source_title">Online source</string>
     <string name="danmaku_source_official">DandanPlay</string>
@@ -637,7 +638,7 @@
     <string name="danmaku_match_no_match">No reliable match. Search manually.</string>
     <string name="danmaku_match_source_offset">Source timing: %s s</string>
     <string name="danmaku_media_enabled">Danmaku for this media</string>
-    <string name="danmaku_master_hint">Master switch. When off, danmaku and its player controls are hidden. Each movie or episode remembers its own switch.</string>
+    <string name="danmaku_master_hint">Master switch; hides player danmaku controls when off. Per-item switches are remembered separately</string>
     <string name="card_playback_time">%1$s / %2$s</string>
     <string name="quick_connect_check">Check server</string>
     <string name="quick_connect_login">Quick Connect</string>
@@ -666,10 +667,10 @@
     <string name="plex_home_pin_count">%1$d of 4 PIN digits entered</string>
     <string name="plex_home_switch_user">Switch member</string>
     <string name="plex_home_auto_sign_in">Automatic sign-in</string>
-    <string name="plex_home_auto_sign_in_detail">Skip member selection and PIN at startup. Turning this off clears and pauses Plex home screen cards.</string>
+    <string name="plex_home_auto_sign_in_detail">Skip member selection and PIN at startup; turning off clears and pauses home screen cards</string>
 
     <string name="diagnostics_export">Export playback diagnostics</string>
-    <string name="diagnostics_detail">Download recent playback diagnostics to a phone on the same network. Includes device, codecs, playback plans and error codes; excludes media titles, file paths, server addresses and account credentials. Nothing is uploaded automatically.</string>
+    <string name="diagnostics_detail">Download recent playback diagnostics via QR code; excludes media titles and credentials</string>
 
     <string name="quality_switch_timeout">The quality change timed out.</string>
     <string name="quality_switch_restored">Quality change failed. Restored the previous playback settings.</string>
