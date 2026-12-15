@@ -244,7 +244,8 @@ class PlayerActivity : ThemedActivity() {
             val startMs = if (requestedStart == RESUME_LATEST) PlaybackResume.position(item) else requestedStart.coerceAtLeast(0)
             start(startMs, startupAttempt = startupAttempt)
             if (progressJob == null) startProgressReporting()
-            episodes.bind(server, detail, intent.getStringExtra(EXTRA_PLAYLIST))
+            episodes.bind(server, detail, intent.getStringExtra(EXTRA_PLAYLIST),
+                intent.getIntExtra(EXTRA_PLAYLIST_INDEX, -1))
             overlays.bind(server, detail)
         }
     }
@@ -271,11 +272,11 @@ class PlayerActivity : ThemedActivity() {
         }
         val next = episodes.nextEpisode ?: return finish()
         DebugLog.i(TAG, "play next ${next.id} from ${positionMs}")
-        switchTo(next, if (intent.getStringExtra(EXTRA_PLAYLIST) != null) RESUME_LATEST else 0L)
+        switchTo(next, if (intent.getStringExtra(EXTRA_PLAYLIST) != null) RESUME_LATEST else 0L, episodes.nextPlaylistIndex)
     }
 
     /** 在同一个播放器里换成另一集（下一集 / 从剧集行选的） */
-    private fun switchTo(next: MediaItem, startMs: Long) {
+    private fun switchTo(next: MediaItem, startMs: Long, playlistIndex: Int) {
         qualityRecovery.clear()
         startupTiming?.end(PlaybackStartupTiming.End.REPLACED)
         seek.cancel()
@@ -287,6 +288,7 @@ class PlayerActivity : ThemedActivity() {
         overlays.reset()
         episodes.reset()
         intent.removeExtra("watch_next_version_id")
+        intent.putExtra(EXTRA_PLAYLIST_INDEX, playlistIndex)
         intent.putExtra(EXTRA_ID, next.id).putExtra(EXTRA_VERSION, 0).putExtra(EXTRA_START, startMs)
         controls.hide()
         offsets.subtitleDelayMs = 0
@@ -921,6 +923,7 @@ class PlayerActivity : ThemedActivity() {
         private const val EXTRA_VERSION = "version"
         private const val EXTRA_START = "start"
         private const val EXTRA_PLAYLIST = "playlist"
+        private const val EXTRA_PLAYLIST_INDEX = "playlistIndex"
         private const val EXTRA_SERVER_ID = "server_id"
         private const val EXTRA_DOVI_HEVC = "dovi_hevc_compatibility"
         private const val TAG = "LumyPlayer"
@@ -932,12 +935,16 @@ class PlayerActivity : ThemedActivity() {
         private val DOVI_PROFILE = Regex("""^dv[ah][e1v]\.(\d+)""")
         private const val NETWORK_RETRY_DELAY_MS = 3_000L
         /** [playlistId]：在这个播放列表里播放，剧集行显示播放列表，按它的顺序连播 */
-        fun intent(context: Context, itemId: String, versionIndex: Int, startMs: Long, playlistId: String? = null, serverId: String? = null): Intent =
+        fun intent(
+            context: Context, itemId: String, versionIndex: Int, startMs: Long,
+            playlistId: String? = null, serverId: String? = null, playlistIndex: Int = -1,
+        ): Intent =
             Intent(context, PlayerActivity::class.java)
                 .putExtra(EXTRA_ID, itemId)
                 .putExtra(EXTRA_VERSION, versionIndex)
                 .putExtra(EXTRA_START, startMs)
                 .apply {
+                    if (playlistIndex >= 0) putExtra(EXTRA_PLAYLIST_INDEX, playlistIndex)
                     playlistId?.let { putExtra(EXTRA_PLAYLIST, it) }
                     serverId?.let { putExtra(EXTRA_SERVER_ID, it) }
                 }

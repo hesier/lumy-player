@@ -17,9 +17,7 @@ import com.hesier.lumy.ui.widget.CardAdapter
 import com.hesier.lumy.ui.widget.StartAlignedLayoutManager
 import com.hesier.lumy.ui.widget.attempt
 import com.hesier.lumy.util.DebugLog
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /** Owns row data and focus; playback changes stay with the Activity. */
@@ -28,7 +26,7 @@ internal class PlayerEpisodeController(
     private val binding: ActivityPlayerBinding,
     private val positionMs: () -> Long,
     private val onSeek: (Long) -> Unit,
-    private val onSwitch: (MediaItem, Long) -> Unit,
+    private val onSwitch: (MediaItem, Long, Int) -> Unit,
     private val onFocusMoved: (Int) -> Unit,
 ) {
     private lateinit var server: MediaServer
@@ -38,7 +36,7 @@ internal class PlayerEpisodeController(
     private var seasonEpisodes: List<MediaItem> = emptyList()
     private var episodesAdapter: CardAdapter? = null
     private var chapterAdapter: ChapterAdapter? = null
-    private var playlistJob: Deferred<List<MediaItem>>? = null
+    private var activeIndex = RecyclerView.NO_POSITION
     private var rowJob: Job? = null
     private var nextJob: Job? = null
     private var lastButton = 0
@@ -47,21 +45,19 @@ internal class PlayerEpisodeController(
     var nextEpisode: MediaItem? = null
         private set
 
-    fun bind(server: MediaServer, detail: MediaDetail, playlistId: String?) {
+    val nextPlaylistIndex: Int
+        get() = if (playlistId != null && nextEpisode != null) activeIndex + 1 else RecyclerView.NO_POSITION
+
+    fun bind(server: MediaServer, detail: MediaDetail, playlistId: String?, playlistIndex: Int) {
         reset()
         this.server = server
         this.detail = detail
         this.playlistId = playlistId
-        loadRowItems()
+        loadRowItems(playlistIndex)
+        if (playlistId != null || item.type != MediaType.EPISODE) return
         val currentGeneration = generation
         nextJob = activity.lifecycleScope.launch {
-            val playlist = playlistItems()
-            val next = when {
-                playlist != null -> playlist.indexOfFirst { it.id == item.id }
-                    .takeIf { it >= 0 }?.let { playlist.getOrNull(it + 1) }
-                item.type == MediaType.EPISODE -> attempt { server.nextEpisode(item) }.getOrNull()
-                else -> null
-            }
+            val next = attempt { server.nextEpisode(item) }.getOrNull()
             if (generation == currentGeneration) nextEpisode = next
         }
     }
@@ -70,8 +66,7 @@ internal class PlayerEpisodeController(
         generation++
         rowJob?.cancel()
         nextJob?.cancel()
-        playlistJob?.cancel()
-        playlistJob = null
+        activeIndex = RecyclerView.NO_POSITION
         nextEpisode = null
         seasonEpisodes = emptyList()
         chapterAdapter = null
@@ -79,17 +74,8 @@ internal class PlayerEpisodeController(
         hideRow()
     }
 
-    // Only a missing playlist ID permits falling back to season order.
-    private suspend fun playlistItems(): List<MediaItem>? {
-        val id = playlistId ?: return null
-        val job = playlistJob ?: activity.lifecycleScope.async {
-            attempt { server.containerItems(MediaItem(id, MediaType.PLAYLIST, "")) }.getOrNull()
-                .orEmpty().filter { it.type == MediaType.MOVIE || it.type == MediaType.EPISODE }
-        }.also { playlistJob = it }
-        return job.await()
-    }
-
-    private fun loadRowItems() {
+    private fun loadRowItems(playlistIndex: Int) {
+        val playlist = playlistId
         val seasonId = item.parentId?.takeIf { item.type == MediaType.EPISODE }
         if (seasonId == null && playlistId == null) {
             bindChapters()
@@ -98,13 +84,20 @@ internal class PlayerEpisodeController(
         }
         val currentGeneration = generation
         rowJob = activity.lifecycleScope.launch {
-            val list = playlistItems() ?: run {
+            val list = if (playlist != null) {
+                attempt { server.containerItems(MediaItem(playlist, MediaType.PLAYLIST, "")) }.getOrNull()
+                    .orEmpty().filter { it.type == MediaType.MOVIE || it.type == MediaType.EPISODE }
+            } else {
                 if (seasonId == null) return@launch
                 val result = attempt { server.children(seasonId) }
                 DebugLog.i(TAG, "season $seasonId episodes=${result.getOrNull()?.size} error=${result.exceptionOrNull()}")
                 result.getOrDefault(emptyList())
             }
             if (generation != currentGeneration) return@launch
+            // Watch Next has no index, and the server may have reordered the playlist.
+            activeIndex = playlistIndex.takeIf { playlist != null && list.getOrNull(it)?.id == item.id }
+                ?: list.indexOfFirst { it.id == item.id }
+            if (playlist != null && activeIndex >= 0) nextEpisode = list.getOrNull(activeIndex + 1)
             bindEpisodes(list)
             updateRowHint()
         }
@@ -127,15 +120,21 @@ internal class PlayerEpisodeController(
         val adapter = episodesAdapter ?: CardAdapter(
             server, HubStyle.LANDSCAPE,
             onFocused = {},
-            onClick = { ep -> if (ep.id != item.id) onSwitch(ep, PlayerActivity.RESUME_LATEST) },
+            onPositionClick = { ep, index ->
+                if (playlistId != null) {
+                    if (index != activeIndex) onSwitch(ep, PlayerActivity.RESUME_LATEST, index)
+                } else if (ep.id != item.id) {
+                    onSwitch(ep, PlayerActivity.RESUME_LATEST, RecyclerView.NO_POSITION)
+                }
+            },
         ).also { episodesAdapter = it }
         if (binding.episodes.adapter !== adapter) {
             binding.episodes.layoutManager = StartAlignedLayoutManager(activity, RecyclerView.HORIZONTAL)
             binding.episodes.adapter = adapter
-            binding.episodes.preferredPosition = { episodesAdapter?.indexOf(item.id) ?: -1 }
+            binding.episodes.preferredPosition = { activeIndex }
         }
         adapter.submit(list)
-        adapter.selectedId = item.id
+        adapter.selectedPosition = activeIndex
     }
 
     private fun updateRowHint() {
@@ -184,7 +183,7 @@ internal class PlayerEpisodeController(
         val index = if (chapters != null) {
             currentChapter().also { chapters.selected = it }
         } else {
-            seasonEpisodes.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+            activeIndex.coerceAtLeast(0)
         }
         binding.episodes.visibility = View.VISIBLE
         updateRowHint()

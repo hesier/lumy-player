@@ -57,7 +57,7 @@ class ItemListActivity : ThemedActivity() {
         binding = ActivityItemListBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.title.text = intent.getStringExtra(EXTRA_TITLE)
-        adapter = CardAdapter(server, HubStyle.POSTER, onFocused = {}, onClick = ::onItemClick, onLongClick = ::showMenu)
+        adapter = CardAdapter(server, HubStyle.POSTER, onFocused = {}, onPositionClick = ::onItemClick, onLongClick = ::showMenu)
         binding.grid.layoutManager = GridLayoutManager(this, spanCount())
         binding.grid.addItemDecoration(object : RecyclerView.ItemDecoration() {
             private val gap = resources.getDimensionPixelSize(R.dimen.card_gap) + 6
@@ -110,13 +110,16 @@ class ItemListActivity : ThemedActivity() {
 
     private val isPlaylist get() = kind == Kind.CONTAINER && itemType == MediaType.PLAYLIST
 
-    private fun onItemClick(item: MediaItem) {
+    private fun onItemClick(item: MediaItem, position: Int) {
         if (kind == Kind.PICK_SEASON) {
             setResult(RESULT_OK, Intent().putExtra(RESULT_SEASON_ID, item.id))
             finish()
         } else if (isPlaylist && item.playable) {
             // 播放列表里点一项就从它开始在列表里播放（接着上次的进度）；菜单键 / 长按里可以进详情
-            startActivity(PlayerActivity.intent(this, item.id, 0, PlayerActivity.RESUME_LATEST, playlistId = itemId))
+            // The player skips non-playable entries.
+            val index = items.subList(0, position).count { it.playable }
+            startActivity(PlayerActivity.intent(this, item.id, 0, PlayerActivity.RESUME_LATEST,
+                playlistId = itemId, playlistIndex = index))
         } else {
             Navigator.open(this, item)
         }
@@ -128,7 +131,7 @@ class ItemListActivity : ThemedActivity() {
         if (isPlaylist && items.isNotEmpty()) {
             binding.actions.addActionButton(R.drawable.ic_play, getString(R.string.play_all)) {
                 val first = items.firstOrNull { it.playable } ?: return@addActionButton
-                startActivity(PlayerActivity.intent(this, first.id, 0, 0, playlistId = itemId))
+                startActivity(PlayerActivity.intent(this, first.id, 0, 0, playlistId = itemId, playlistIndex = 0))
             }.apply {
                 id = View.generateViewId()
                 nextFocusLeftId = id

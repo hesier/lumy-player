@@ -30,9 +30,10 @@ class CardAdapter(
     private val server: MediaServer,
     private val style: HubStyle,
     private val onFocused: (MediaItem) -> Unit,
-    private val onClick: (MediaItem) -> Unit,
+    private val onClick: (MediaItem) -> Unit = {},
     private val onLongClick: ((MediaItem) -> Unit)? = null,
     private val onMissing: ((position: Int) -> Unit)? = null,
+    private val onPositionClick: ((MediaItem, Int) -> Unit)? = null,
 ) : RecyclerView.Adapter<CardAdapter.Holder>() {
 
     private val items = ArrayList<MediaItem?>()
@@ -40,18 +41,31 @@ class CardAdapter(
     /** 选中（不一定有焦点）的条目，显示金色描边；剧集列表里表示“当前详情对应的那一集” */
     var selectedId: String? = null
         set(value) {
-            val old = field
+            if (field == value) return
             field = value
-            if (old == value) return
-            // 直接改屏幕上卡片的选中状态，不经过 notifyItemChanged：
-            // 通知会让 RecyclerView 的条目动画器介入，它会 cancel 卡片上正在进行的放大动画（闪一下 / 没有动画）
-            val rv = recyclerView ?: return
-            for (i in 0 until rv.childCount) {
-                val child = rv.getChildAt(i)
-                val id = items.getOrNull(rv.getChildAdapterPosition(child))?.id
-                child.isSelected = id != null && id == value
-            }
+            refreshSelection()
         }
+
+    // Playlist entries can share a media ID.
+    var selectedPosition: Int = RecyclerView.NO_POSITION
+        set(value) {
+            field = value
+            refreshSelection()
+        }
+
+    private fun isSelected(position: Int): Boolean {
+        val item = items.getOrNull(position) ?: return false
+        return if (selectedPosition >= 0) position == selectedPosition else item.id == selectedId
+    }
+
+    private fun refreshSelection() {
+        // Rebinding would interrupt the focus scale animation.
+        val rv = recyclerView ?: return
+        for (i in 0 until rv.childCount) {
+            val child = rv.getChildAt(i)
+            child.isSelected = isSelected(rv.getChildAdapterPosition(child))
+        }
+    }
 
     fun indexOf(id: String): Int = items.indexOfFirst { it?.id == id }
 
@@ -105,7 +119,7 @@ class CardAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val item = items[position]
-        holder.bind(item)
+        holder.bind(item, position)
         if (item == null) onMissing?.invoke(position)
     }
 
@@ -119,6 +133,11 @@ class CardAdapter(
 
     override fun onDetachedFromRecyclerView(recyclerView: RecyclerView) {
         if (this.recyclerView === recyclerView) this.recyclerView = null
+    }
+
+    override fun onViewAttachedToWindow(holder: Holder) {
+        // Cached cards may return without a bind after the active entry changes.
+        holder.itemView.isSelected = isSelected(holder.bindingAdapterPosition)
     }
 
     override fun onViewRecycled(holder: Holder) {
@@ -153,7 +172,12 @@ class CardAdapter(
                 baseFocus?.onFocusChange(v, hasFocus)
                 if (hasFocus) item?.let(owner.onFocused)
             }
-            view.setOnClickListener { item?.let(owner.onClick) }
+            view.setOnClickListener {
+                val current = item ?: return@setOnClickListener
+                val click = owner.onPositionClick
+                if (click == null) owner.onClick(current)
+                else bindingAdapterPosition.takeIf { it != RecyclerView.NO_POSITION }?.let { click(current, it) }
+            }
             view.setOnLongClickListener {
                 val longClick = owner.onLongClick ?: return@setOnLongClickListener false
                 item?.let(longClick)
@@ -169,10 +193,10 @@ class CardAdapter(
             }
         }
 
-        fun bind(item: MediaItem?) {
+        fun bind(item: MediaItem?, adapterIndex: Int) {
             this.item = item
             itemView.syncFocusScale(frame)
-            itemView.isSelected = item != null && item.id == owner.selectedId
+            itemView.isSelected = owner.isSelected(adapterIndex)
             if (item == null) {
                 title.text = null
                 subtitle.text = null
