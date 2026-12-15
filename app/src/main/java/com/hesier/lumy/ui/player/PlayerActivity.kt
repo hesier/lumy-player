@@ -96,7 +96,8 @@ class PlayerActivity : ThemedActivity() {
     private var startJob: Job? = null
     private var loadJob: Job? = null
     private val playbackNotice by lazy { PlaybackNotice(binding.playbackNotice, lifecycleScope) }
-    private var qualitySourceReady = false
+    /** Whether the player currently holds the media source for [request]. */
+    private var sourceReady = false
     private val qualityRecovery by lazy {
         QualitySwitchRecovery(lifecycleScope, onTimeout = {
             val position = positionMs
@@ -292,6 +293,7 @@ class PlayerActivity : ThemedActivity() {
         frameRateMatched = false
         info.droppedFrames = 0
         binding.buffering.visibility = View.VISIBLE
+        sourceReady = false
         player.stop()
         load()
     }
@@ -329,7 +331,7 @@ class PlayerActivity : ThemedActivity() {
         if (quality == selection.quality || qualityRecovery.active) return
         qualityRecovery.begin(QualitySwitchRecovery.Previous(selection.snapshot(), positionMs,
             player.playWhenReady, doviHevcFallback, codecs.softwareVideoMime))
-        qualitySourceReady = false
+        sourceReady = false
         val position = positionMs
         val playing = player.playWhenReady
         player.pause()
@@ -344,7 +346,7 @@ class PlayerActivity : ThemedActivity() {
 
     private fun recoverQuality(): Boolean {
         val previous = qualityRecovery.rollback() ?: return false
-        qualitySourceReady = false
+        sourceReady = false
         selection.restore(previous.selection)
         doviHevcFallback = previous.hevcFallback
         codecs.softwareVideoMime = previous.softwareVideoMime
@@ -355,7 +357,7 @@ class PlayerActivity : ThemedActivity() {
 
     private fun start(positionMs: Long, playWhenReady: Boolean = true,
         startupAttempt: PlaybackStartupTiming.Attempt? = null) {
-        qualitySourceReady = false
+        sourceReady = false
         val timingAttempt = startupAttempt?.takeIf { startupTiming?.isActive(it) == true } ?: startupTiming?.begin()
         seek.cancel()
         holdSpeedGesture.cancel()
@@ -363,6 +365,8 @@ class PlayerActivity : ThemedActivity() {
         tracks.prepare()
         // 换字幕 / 音轨 / 画质等重新起播时，旧会话要先报停止，否则服务端的“正在播放”里会一直留着它
         endSession()
+        // Stop the old source before waiting for the next one so it cannot finish or report for it.
+        player.stop()
         startupTiming?.mark(timingAttempt, Stage.PLAN_BEGIN)
         val p = selection.createPlan()
         PlaybackDiagnostics.plan(selection.version, selection.audio, p)
@@ -371,7 +375,6 @@ class PlayerActivity : ThemedActivity() {
         DebugLog.i(TAG, "plan ${item.title} id=${item.id} [${selection.version.summary}] dovi=${selection.version.video?.doviProfile} audio=${selection.audio?.codec} sub=${selection.subtitle?.codec} -> ${p.mode} reasons=${p.reasons} subUnavailable=${p.subtitleUnavailable}")
         val req = PlaybackRequest(item, selection.version, p.mode, positionMs, UUID.randomUUID().toString(), selection.audio?.id, selection.subtitle?.id)
         request = req
-        progressRequest = req
         selection.plan = p
         doviWatchJob?.cancel()
         firstFrameRendered = false
@@ -424,7 +427,8 @@ class PlayerActivity : ThemedActivity() {
             if (nativeHls) hlsAligned = true
             player.setMediaItems(media, source.startPart,
                 if ((source.isHls && !nativeHls) || embedded) 0 else source.startOffsetMs)
-            qualitySourceReady = true
+            progressRequest = req
+            sourceReady = true
             player.setPlaybackSpeed(selection.speed)
             startupTiming?.mark(timingAttempt, Stage.PREPARE)
             player.prepare()
@@ -498,10 +502,11 @@ class PlayerActivity : ThemedActivity() {
         override fun onPlaybackStateChanged(state: Int) {
             PlaybackDiagnostics.record(Event.STATE, mapOf(Metric.STATE to state.toLong(), Metric.POSITION_MS to positionMs))
             DebugLog.i(TAG, "state=$state pos=${player.currentPosition}")
+            if (!sourceReady) return
             binding.buffering.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
             if (state == Player.STATE_READY || state == Player.STATE_IDLE) pendingSeekMs = null
             if (state == Player.STATE_READY) networkRetries = 0
-            if (state == Player.STATE_READY && qualitySourceReady && !player.playWhenReady) qualityRecovery.ready()
+            if (state == Player.STATE_READY && !player.playWhenReady) qualityRecovery.ready()
             if (state == Player.STATE_READY && !hlsAligned) alignHlsTimeline()
             // 起播位置没生效（文件不能跳转，播放器从头开始）
             if (state == Player.STATE_READY && selection.plan?.mode is PlaybackMode.Direct) {
@@ -514,7 +519,7 @@ class PlayerActivity : ThemedActivity() {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             PlaybackDiagnostics.record(Event.STATE, mapOf(Metric.IS_PLAYING to if (isPlaying) 1L else 0L))
             menus.onPlayingChanged(isPlaying)
-            if (player.playbackState == Player.STATE_READY) report(if (isPlaying) PlaybackState.PLAYING else PlaybackState.PAUSED)
+            if (sourceReady && player.playbackState == Player.STATE_READY) report(if (isPlaying) PlaybackState.PLAYING else PlaybackState.PAUSED)
             if (isPlaying) controls.scheduleHide() else holdSpeedGesture.cancel()
         }
 
@@ -524,6 +529,7 @@ class PlayerActivity : ThemedActivity() {
         }
 
         override fun onTracksChanged(tracks: Tracks) {
+            if (!sourceReady) return
             tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }.forEachIndexed { i, g ->
                 val f = g.getTrackFormat(0)
                 DebugLog.i(TAG, "audio#$i id=${f.id} lang=${f.language} label=${f.label} ${f.sampleMimeType} ch=${f.channelCount} support=${g.getTrackSupport(0)} selected=${g.isSelected}")
@@ -541,14 +547,15 @@ class PlayerActivity : ThemedActivity() {
         }
 
         override fun onRenderedFirstFrame() {
+            if (!sourceReady) return
             firstFrameRendered = true
-            if (qualitySourceReady) qualityRecovery.ready()
+            qualityRecovery.ready()
             doviWatchJob?.cancel()
         }
 
         override fun onPlayerError(error: PlaybackException) {
             // A wedged codec may report release errors after the compatibility page has opened.
-            if (isFinishing || isDestroyed) return
+            if (isFinishing || isDestroyed || !sourceReady) return
             val current = positionMs
             PlaybackDiagnostics.record(Event.ERROR, mapOf(Metric.ERROR_CODE to error.errorCode.toLong(), Metric.POSITION_MS to current))
             DebugLog.i(TAG, "error ${error.errorCodeName} at $current mode=${selection.plan?.mode} retries=$networkRetries: ${error.cause?.message}")
@@ -784,7 +791,7 @@ class PlayerActivity : ThemedActivity() {
                     val v = player.videoFormat
                     DebugLog.i(TAG, "stats pos=${positionMs / 1000}s video=${v?.width}x${v?.height} ${v?.sampleMimeType} audio=${player.audioFormat?.sampleMimeType} dropped=${info.droppedFrames} buffer=${(player.bufferedPosition - player.currentPosition) / 1000}s")
                 }
-                if (player.isPlaying) report(PlaybackState.PLAYING)
+                if (sourceReady && player.isPlaying) report(PlaybackState.PLAYING)
             }
         }
     }

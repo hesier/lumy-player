@@ -88,13 +88,13 @@ internal class PlayerTrackController(
         } else {
             val textGroups = groups.filter { it.type == C.TRACK_TYPE_TEXT }
             val group = if (s.external) {
-                textGroups.firstOrNull { it.getTrackFormat(0).id?.contains(EXTERNAL_PREFIX + s.id) == true }
+                textGroups.firstOrNull { matchesExternalTrack(it.getTrackFormat(0).id, s.id) }
             } else if ((mode as? PlaybackMode.Transcode)?.embedSubtitleId == s.id ||
                 (mode is PlaybackMode.Transcode && server().session.kind == ServerKind.FNOS)) {
                 // A transcode contains only the selected embedded subtitle, with different IDs.
-                textGroups.firstOrNull { it.getTrackFormat(0).id?.contains(EXTERNAL_PREFIX) != true }
+                textGroups.firstOrNull { !isExternalTrack(it.getTrackFormat(0).id) }
             } else {
-                val embedded = textGroups.filter { it.getTrackFormat(0).id?.contains(EXTERNAL_PREFIX) != true }
+                val embedded = textGroups.filter { !isExternalTrack(it.getTrackFormat(0).id) }
                 matchGroup(embedded, s.index, selection.version.subtitles.filter { !it.external }.indexOf(s))
             }
             if (group != null) {
@@ -121,9 +121,9 @@ internal class PlayerTrackController(
     fun findSubtitleGroup(stream: SubtitleStream): Tracks.Group? {
         val groups = player.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
         if (stream.external) return groups.firstOrNull {
-            it.getTrackFormat(0).id?.contains(EXTERNAL_PREFIX + stream.id) == true
+            matchesExternalTrack(it.getTrackFormat(0).id, stream.id)
         }
-        val embedded = groups.filter { it.getTrackFormat(0).id?.contains(EXTERNAL_PREFIX) != true }
+        val embedded = groups.filter { !isExternalTrack(it.getTrackFormat(0).id) }
         val mode = selection.plan?.mode
         if (mode is PlaybackMode.Transcode) {
             val nativeText = server().session.kind == ServerKind.FNOS && selection.subtitle?.id == stream.id &&
@@ -158,9 +158,18 @@ internal class PlayerTrackController(
         setControlsVisible(binding.controls.visibility == View.VISIBLE)
     }
 
-    private companion object {
+    internal companion object {
         const val EXTERNAL_PREFIX = "ext:"
         val SUBTITLE_BACKGROUND = Color.argb(0x99, 0, 0, 0)
         const val SUBTITLE_PADDING_WITH_CONTROLS = 0.36f
+
+        fun isExternalTrack(trackId: String?): Boolean =
+            trackId != null && (trackId.startsWith(EXTERNAL_PREFIX) || trackId.contains(":$EXTERNAL_PREFIX"))
+
+        fun matchesExternalTrack(trackId: String?, streamId: String): Boolean {
+            if (trackId == null) return false
+            val tag = EXTERNAL_PREFIX + streamId
+            return trackId == tag || trackId.endsWith(":$tag")
+        }
     }
 }
