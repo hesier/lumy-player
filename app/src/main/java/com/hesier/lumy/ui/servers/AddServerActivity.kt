@@ -7,6 +7,7 @@ import android.view.View
 import com.hesier.lumy.ui.ThemedActivity
 import com.hesier.lumy.ui.backup.BackupController
 import com.hesier.lumy.core.ServerKind
+import com.hesier.lumy.LumyApp
 import com.hesier.lumy.R
 import com.hesier.lumy.databinding.ActivityAddServerBinding
 import com.hesier.lumy.databinding.ItemServerBinding
@@ -14,6 +15,7 @@ import com.hesier.lumy.ui.icon
 import com.hesier.lumy.ui.label
 import com.hesier.lumy.ui.login.DirectLoginActivity
 import com.hesier.lumy.ui.login.LoginActivity
+import com.hesier.lumy.ui.settings.SettingsActivity
 
 /** 选择要添加的服务器类型。首次启动时也从这里开始 */
 class AddServerActivity : ThemedActivity() {
@@ -26,6 +28,13 @@ class AddServerActivity : ThemedActivity() {
         binding = ActivityAddServerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.restoreBackup.setOnClickListener { backup.restore() }
+        // Show Settings when no server is configured yet so users can adjust preferences or update before signing in.
+        val showSettings = LumyApp.instance.currentEntry == null
+        binding.settings.visibility = if (showSettings) View.VISIBLE else View.GONE
+        binding.plex.root.nextFocusUpId = if (showSettings) R.id.settings else View.NO_ID
+        binding.settings.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        }
         binding.plex.bind(ServerKind.PLEX, R.string.kind_plex_detail) {
             startActivity(LoginActivity.intent(this))
         }

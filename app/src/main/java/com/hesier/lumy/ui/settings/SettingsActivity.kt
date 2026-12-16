@@ -4,6 +4,7 @@ import com.hesier.lumy.ui.widget.serverArtwork
 import coil.dispose
 import coil.load
 import coil.transform.CircleCropTransformation
+import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.KeyEvent
@@ -234,11 +235,15 @@ class SettingsActivity : ThemedActivity() {
                     recreate()
                 }.show()
             },
-            Row(getString(R.string.settings_sidebar), sidebarSummary(), getString(
-                if (app.currentServer()?.supportsFavorites == true) R.string.settings_sidebar_favorites_detail
-                else R.string.settings_sidebar_detail,
-            )) { pickSidebarItems() },
-            Row(getString(R.string.settings_sidebar_order), "", getString(R.string.settings_sidebar_order_detail)) { reorderSidebar() },
+            app.currentEntry?.let {
+                Row(getString(R.string.settings_sidebar), sidebarSummary(), getString(
+                    if (app.currentServer()?.supportsFavorites == true) R.string.settings_sidebar_favorites_detail
+                    else R.string.settings_sidebar_detail,
+                )) { pickSidebarItems() }
+            },
+            app.currentEntry?.let {
+                Row(getString(R.string.settings_sidebar_order), "", getString(R.string.settings_sidebar_order_detail)) { reorderSidebar() }
+            },
             app.currentEntry?.let { entry ->
                 Row(getString(R.string.home_rows), "", getString(R.string.home_rows_detail)) {
                     HomeRowSettings(this, entry.id).show()
@@ -387,7 +392,10 @@ class SettingsActivity : ThemedActivity() {
             },
             ),
             plexHomeRows() + serverRows() + Row(getString(R.string.settings_add_server), "", getString(R.string.settings_add_server_detail)) {
-                startActivity(AddServerActivity.intent(this))
+                // Reuse an existing AddServerActivity beneath Settings when opened before signing in.
+                val intent = AddServerActivity.intent(this)
+                if (app.currentEntry == null) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                startActivity(intent)
             },
             listOf(
                 Row(getString(R.string.settings_version), BuildConfig.VERSION_NAME) {},

@@ -1,68 +1,88 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="96dp"
-    android:paddingEnd="96dp">
+    android:layout_height="match_parent">
 
     <LinearLayout
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:orientation="vertical"
-        android:paddingEnd="48dp">
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="96dp"
+        android:paddingEnd="96dp">
 
-        <ImageView
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:importantForAccessibility="no"
-            android:src="@drawable/ic_launcher" />
-
-        <TextView
-            style="@style/Text.Hero"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/add_server_title" />
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:paddingEnd="48dp">
 
-        <TextView
-            style="@style/Text.Body"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/add_server_subtitle" />
+            <ImageView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_launcher" />
 
-        <TextView
-            android:id="@+id/restore_backup"
-            style="@style/Button.Lumy"
-            android:layout_width="wrap_content"
+            <TextView
+                style="@style/Text.Hero"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="@string/add_server_title" />
+
+            <TextView
+                style="@style/Text.Body"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/add_server_subtitle" />
+
+            <TextView
+                android:id="@+id/restore_backup"
+                style="@style/Button.Lumy"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:nextFocusRight="@id/plex"
+                android:text="@string/backup_restore" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="480dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:nextFocusRight="@id/plex"
-            android:text="@string/backup_restore" />
+            android:orientation="vertical">
+
+            <include
+                android:id="@+id/plex"
+                layout="@layout/item_server" />
+
+            <include
+                android:id="@+id/jellyfin"
+                layout="@layout/item_server" />
+
+            <include
+                android:id="@+id/emby"
+                layout="@layout/item_server" />
+
+            <include
+                android:id="@+id/fnos"
+                layout="@layout/item_server" />
+        </LinearLayout>
     </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="480dp"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <include
-            android:id="@+id/plex"
-            layout="@layout/item_server" />
-
-        <include
-            android:id="@+id/jellyfin"
-            layout="@layout/item_server" />
-
-        <include
-            android:id="@+id/emby"
-            layout="@layout/item_server" />
-
-        <include
-            android:id="@+id/fnos"
-            layout="@layout/item_server" />
-    </LinearLayout>
-</LinearLayout>
+    <ImageButton
+        android:id="@+id/settings"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="36dp"
+        android:layout_marginEnd="48dp"
+        android:background="@drawable/list_item_bg"
+        android:contentDescription="@string/nav_settings"
+        android:focusable="true"
+        android:nextFocusDown="@id/plex"
+        android:nextFocusLeft="@id/restore_backup"
+        android:scaleType="center"
+        android:src="@drawable/ic_settings" />
+</FrameLayout>
