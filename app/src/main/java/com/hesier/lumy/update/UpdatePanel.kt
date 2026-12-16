@@ -8,6 +8,8 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import com.hesier.lumy.BuildConfig
 import com.hesier.lumy.LumyApp
@@ -35,6 +37,24 @@ class UpdatePanel(
     private var job: Job? = null
     private var apk: File? = null
 
+    private var awaitingPermission = false
+    private val permissionObserver = object : DefaultLifecycleObserver {
+        override fun onResume(owner: LifecycleOwner) {
+            if (!awaitingPermission) return
+            // Consume the request before opening the installer so cancellation cannot trigger another launch.
+            awaitingPermission = false
+            if (!isShowing || activity.isFinishing || activity.isDestroyed) return
+            val file = apk ?: return
+            if (!file.isFile) {
+                apk = null
+                b.primary.setText(R.string.update_now)
+                showStatus(null)
+                return
+            }
+            if (AppUpdater.canInstall(activity)) install(file)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ViewUpdatePanelBinding.inflate(LayoutInflater.from(context))
@@ -58,14 +78,22 @@ class UpdatePanel(
         b.primary.requestFocus()
     }
 
+    override fun onStart() {
+        super.onStart()
+        activity.lifecycle.addObserver(permissionObserver)
+    }
+
     override fun onStop() {
+        activity.lifecycle.removeObserver(permissionObserver)
+        awaitingPermission = false
         super.onStop()
         job?.cancel()
     }
 
     private fun onPrimary() {
         if (job?.isActive == true) return
-        apk?.let { return install(it) }
+        apk?.takeIf { it.isFile }?.let { return install(it) }
+        apk = null
         b.skip.visibility = View.GONE
         showStatus(null)
         var lastPercent = -1
@@ -109,7 +137,10 @@ class UpdatePanel(
     private fun install(file: File) {
         when (AppUpdater.install(activity, file)) {
             InstallResult.STARTED -> showStatus(null)
-            InstallResult.NEEDS_PERMISSION -> showStatus(context.getString(R.string.update_allow_install))
+            InstallResult.NEEDS_PERMISSION -> {
+                awaitingPermission = true
+                showStatus(context.getString(R.string.update_allow_install))
+            }
             InstallResult.UNAVAILABLE -> showStatus(context.getString(R.string.update_install_unavailable, AppUpdater.RELEASES_URL))
         }
     }

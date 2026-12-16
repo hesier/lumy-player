@@ -421,8 +421,8 @@
     <string name="update_retry">重試</string>
     <string name="update_download_failed">下載失敗：%1$s</string>
     <string name="update_checksum_failed">下載的檔案不完整或已損毀，請重試，或換一個下載鏡像。</string>
-    <string name="update_allow_install">請在剛開啟的設定裡允許 Lumy 安裝應用程式，返回後再選擇「安裝」。</string>
-    <string name="update_install_unavailable">這台裝置不支援從應用程式內安裝更新。請從 %1$s 下載新版本後手動安裝。</string>
+    <string name="update_allow_install">請在系統設定中允許 Lumy 安裝應用程式。授權後返回將自動繼續，未授權可選擇「安裝」重試。</string>
+    <string name="update_install_unavailable">無法開啟系統安裝介面。請從 %1$s 下載新版本後手動安裝。</string>
     <string name="player_secondary_subtitles">副字幕</string>
     <string name="player_secondary_subtitle_style">副字幕樣式</string>
     <string name="subtitle_text_color">文字顏色</string>

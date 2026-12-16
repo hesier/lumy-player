@@ -12,6 +12,7 @@ import com.hesier.lumy.LumyApp
 import com.hesier.lumy.net.UpdateClient
 import com.hesier.lumy.net.UpdateInfo
 import com.hesier.lumy.ui.widget.attempt
+import com.hesier.lumy.util.DebugLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -28,6 +29,8 @@ enum class InstallResult {
 
 /** 从 GitHub Release 检查、下载和安装新版本；Android 不允许静默安装，最后一步由用户在系统界面确认 */
 object AppUpdater {
+    private const val TAG = "LumyUpdate"
+    private const val APK_MIME = "application/vnd.android.package-archive"
     private const val REPO = "hesier/lumy-player"
     const val RELEASES_URL = "https://github.com/$REPO/releases/latest"
     private const val CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
@@ -81,22 +84,54 @@ object AppUpdater {
     suspend fun download(info: UpdateInfo, onProgress: (Long, Long) -> Unit): File =
         client.download(info, app.settings.updateMirror, File(updateDir(), "lumy-${info.versionName}.apk"), onProgress)
 
+    internal fun canInstall(activity: Activity): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || activity.packageManager.canRequestPackageInstalls()
+
     fun install(activity: Activity, apk: File): InstallResult {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {
-            val settings = Intent(SystemSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
-            return if (activity.tryStart(settings)) InstallResult.NEEDS_PERMISSION else InstallResult.UNAVAILABLE
+        val canInstall = canInstall(activity)
+        DebugLog.i(TAG, "install sdk=${Build.VERSION.SDK_INT} canRequestPackageInstalls=$canInstall")
+        if (!canInstall) {
+            val perApp = Intent(SystemSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
+            if (activity.tryStart("unknown_sources_app", perApp) == StartAttempt.STARTED) {
+                return InstallResult.NEEDS_PERMISSION
+            }
+            // Fall back to the unscoped list when OEM TV ROMs strip or restrict the per-app settings page.
+            val allApps = Intent(SystemSettings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
+            if (activity.tryStart("unknown_sources_list", allApps) == StartAttempt.STARTED) {
+                return InstallResult.NEEDS_PERMISSION
+            }
+            // If both settings entries are unavailable, fall through and let the system installer handle it.
         }
-        val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            Intent(Intent.ACTION_INSTALL_PACKAGE)
-                .setData(FileProvider.getUriForFile(activity, "${activity.packageName}.update", apk))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.update", apk)
+            // Some TV installers only handle ACTION_VIEW with an explicit APK MIME type.
+            val viewIntent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, APK_MIME)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } else {
-            // 7.0 以前只能给 file://，安装器是另一个进程，要让它能进目录、读文件
-            apk.parentFile?.setExecutable(true, false)
-            apk.setReadable(true, false)
-            Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(apk), "application/vnd.android.package-archive")
+            when (activity.tryStart("view_apk", viewIntent)) {
+                StartAttempt.STARTED -> return InstallResult.STARTED
+                StartAttempt.DENIED -> return InstallResult.UNAVAILABLE
+                StartAttempt.NOT_FOUND -> {
+                    val fallback = Intent(Intent.ACTION_INSTALL_PACKAGE)
+                        .setData(uri)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    return activity.startInstaller("install_package", fallback)
+                }
+            }
         }
-        return if (activity.tryStart(intent)) InstallResult.STARTED else InstallResult.UNAVAILABLE
+        // 7.0 以前只能给 file://，安装器是另一个进程，要让它能进目录、读文件
+        apk.parentFile?.setExecutable(true, false)
+        apk.setReadable(true, false)
+        val legacyIntent = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.fromFile(apk), APK_MIME)
+        return activity.startInstaller("view_apk_legacy", legacyIntent)
+    }
+
+    private fun Activity.startInstaller(label: String, intent: Intent): InstallResult {
+        return if (tryStart(label, intent) == StartAttempt.STARTED) {
+            InstallResult.STARTED
+        } else {
+            InstallResult.UNAVAILABLE
+        }
     }
 
     /** 当前界面语言的更新说明，去掉 Markdown 标记 */
@@ -117,12 +152,17 @@ object AppUpdater {
 
     private fun updateDir() = File(app.cacheDir, "update")
 
-    private fun Activity.tryStart(intent: Intent) = try {
+    private enum class StartAttempt { STARTED, NOT_FOUND, DENIED }
+
+    private fun Activity.tryStart(label: String, intent: Intent): StartAttempt = try {
         startActivity(intent)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
+        DebugLog.i(TAG, "started $label")
+        StartAttempt.STARTED
+    } catch (e: ActivityNotFoundException) {
+        DebugLog.i(TAG, "$label unavailable: ${e.javaClass.simpleName}")
+        StartAttempt.NOT_FOUND
+    } catch (e: SecurityException) {
+        DebugLog.i(TAG, "$label denied: ${e.javaClass.simpleName}: ${e.message}")
+        StartAttempt.DENIED
     }
 }
