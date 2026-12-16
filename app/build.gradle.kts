@@ -46,8 +46,8 @@ android {
         minSdk = 21
         targetSdk = 35
         testInstrumentationRunner = "com.hesier.lumy.ui.player.PgsInstrumentation"
-        versionCode = 21
-        versionName = "0.6.9"
+        versionCode = 22
+        versionName = "0.6.10"
         // Only relay configuration enters the APK; upstream secrets stay on the server.
         val proxyFile = rootProject.file(".local/danmaku-proxy.properties")
         val proxyProperties = Properties().apply {

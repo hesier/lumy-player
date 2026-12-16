@@ -4,6 +4,18 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release has a `## <versionName> - <date>` section here and in the Chinese changelog. The release workflow uses both sections as the GitHub release notes, so add them before tagging. Changes that are not released yet go under `## Unreleased`; rename it to the new version when you bump `versionName`.
 
+## 0.6.10 - 2026-12-16
+
+### In-app updates & pre-sign-in settings
+
+- Improved in-app update compatibility on TV devices: prefer `ACTION_VIEW` with explicit APK MIME type (falling back to `ACTION_INSTALL_PACKAGE`), fall back to the unscoped unknown-sources settings list or the system installer when the per-app permission page is unavailable, and automatically resume installation after granting permission.
+- Added a top-right Settings icon on the Add Server screen so preferences, backups, diagnostics, and updates are accessible before signing in.
+
+### Playback fixes
+
+- Isolated playback source switches and matched external subtitle IDs exactly.
+- Tracked the active playlist index accurately when a playlist contains duplicate items.
+
 ## 0.6.9 - 2026-12-14
 
 ### Home layout & per-server quality
