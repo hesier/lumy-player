@@ -78,6 +78,7 @@ class SettingsActivity : ThemedActivity() {
     private var focusRestored = false
     private lateinit var backup: BackupController
     private val watchNextSection by lazy { WatchNextSettingsSection(this, settings, ::render) }
+    private val updateMirrorSection by lazy { UpdateMirrorSettingsSection(this, settings, ::render) }
     /** 侧边栏设置针对当前服务器 */
     private val entryId: String get() = app.currentEntry?.id.orEmpty()
 
@@ -404,19 +405,7 @@ class SettingsActivity : ThemedActivity() {
                     settings.autoCheckUpdates = !settings.autoCheckUpdates
                     render()
                 },
-                Row(getString(R.string.update_mirror), onOff(settings.useUpdateMirror), getString(R.string.update_mirror_detail)) {
-                    settings.useUpdateMirror = !settings.useUpdateMirror
-                    render()
-                },
-            ) + listOfNotNull(
-                // 打开镜像后才显示地址
-                Row(getString(R.string.update_mirror_url), settings.updateMirrorUrl, getString(R.string.update_mirror_url_detail)) {
-                    InputPanel(this, getString(R.string.update_mirror_url), settings.updateMirrorUrl, Settings.DEFAULT_UPDATE_MIRROR, getString(R.string.server_rename_save)) {
-                        settings.updateMirrorUrl = it
-                        render()
-                    }.show()
-                }.takeIf { settings.useUpdateMirror },
-            ) + listOf(
+            ) + updateMirrorSection.rows() + listOf(
                 Row(getString(R.string.backup_title), "", getString(R.string.backup_create_detail)) { backup.show() },
                 Row(getString(R.string.diagnostics_export), "", getString(R.string.diagnostics_detail)) { com.hesier.lumy.ui.diagnostics.DiagnosticTransferPanel(this).show() },
                 Row(getString(R.string.device_info), "", getString(R.string.device_info_detail)) { showDeviceInfo() },

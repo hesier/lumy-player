@@ -57,6 +57,8 @@ object AppUpdater {
     val hasUpdateBadge: Boolean
         get() = pendingUpdate != null
 
+    suspend fun testMirrors(addresses: String) = client.testMirrors(addresses)
+
     /** 有新版本时返回它；已是最新时顺便清掉之前下载的安装包 */
     suspend fun check(): UpdateInfo? {
         val info = client.latest(app.settings.updateMirror)

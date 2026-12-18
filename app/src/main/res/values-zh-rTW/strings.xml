@@ -410,7 +410,7 @@
     <string name="update_mirror">下載鏡像</string>
     <string name="update_mirror_detail">GitHub 很慢或無法連線時，透過鏡像檢查和下載更新</string>
     <string name="update_mirror_url">鏡像位址</string>
-    <string name="update_mirror_url_detail">GitHub 原始位址會接在它後面；留空恢復預設</string>
+    <string name="update_mirror_url_detail">以逗號分隔，留空使用內建清單；全部失敗時直接連線至 GitHub</string>
     <string name="update_title">新版本 %1$s</string>
     <string name="update_summary">目前版本 %1$s · 下載大小 %2$s</string>
     <string name="update_now">立即更新</string>
@@ -684,4 +684,14 @@
     <string name="proxy_status_off">代理 · 關</string>
     <string name="proxy_status_on">代理 · %1$s %2$s</string>
     <string name="proxy_enable">啟用代理</string>
+    <string name="update_mirror_test">測試鏡像</string>
+    <string name="update_mirror_testing">正在測試…</string>
+    <string name="update_mirror_not_tested">未測試</string>
+    <string name="update_mirror_test_summary">%1$d / %2$d 個可用</string>
+    <string name="update_mirror_test_available">可用 · 版本 %1$s</string>
+    <string name="update_mirror_test_dns">網域名稱無法解析</string>
+    <string name="update_mirror_test_timeout">連線逾時</string>
+    <string name="update_mirror_test_invalid_url">位址格式無效</string>
+    <string name="update_mirror_test_invalid_manifest">更新清單無效</string>
+    <string name="update_mirror_test_failed">無法使用 · %1$s</string>
 </resources>

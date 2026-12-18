@@ -61,6 +61,47 @@ class UpdateClientTest {
         assertEquals("/$github/owner/repo/releases/latest/download/update.json", server.takeRequest().path)
     }
 
+    @Test fun latestTriesNextMirrorAfterInvalidManifest() = runTest {
+        server.enqueue(MockResponse().setBody("<html>blocked</html>"))
+        server.enqueue(MockResponse().setBody(info.toJson()))
+        val first = server.url("/first").toString()
+        val second = server.url("/second").toString()
+
+        assertEquals(info, client.latest(" $first, , $first， $second "))
+        assertEquals("/first/$github/owner/repo/releases/latest/download/update.json", server.takeRequest().path)
+        assertEquals("/second/$github/owner/repo/releases/latest/download/update.json", server.takeRequest().path)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test fun latestFallsBackToGitHubAfterAllMirrorsFail() = runTest {
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse().setBody(info.toJson()))
+        val mirror = server.url("/mirror").toString()
+
+        assertEquals(info, client.latest("https://[, $mirror"))
+        assertEquals("/mirror/$github/owner/repo/releases/latest/download/update.json", server.takeRequest().path)
+        assertEquals("/owner/repo/releases/latest/download/update.json", server.takeRequest().path)
+    }
+
+    @Test fun mirrorTestReportsEachResultWithoutDirectFallback() = runBlocking {
+        server.enqueue(MockResponse().setBody("<html>blocked</html>"))
+        val mirror = server.url("/mirror").toString()
+        MockWebServer().use { working ->
+            working.enqueue(MockResponse().setBody(info.toJson()))
+            val second = working.url("/second").toString()
+
+            val results = client.testMirrors("https://[, $mirror, $second")
+
+            assertEquals(listOf("https://[", mirror, second), results.map { it.first })
+            assertTrue(results[0].second.exceptionOrNull() is InvalidUpdateUrlException)
+            assertTrue(results[1].second.exceptionOrNull() is InvalidUpdateManifestException)
+            assertEquals(info, results[2].second.getOrThrow())
+            assertEquals("/mirror/$github/owner/repo/releases/latest/download/update.json", server.takeRequest().path)
+            assertEquals(1, server.requestCount)
+            assertEquals(1, working.requestCount)
+        }
+    }
+
     @Test(expected = java.io.IOException::class)
     fun latestFailsOnHttpError() = runTest {
         server.enqueue(MockResponse().setResponseCode(404))
@@ -90,6 +131,20 @@ class UpdateClientTest {
         }
         assertFalse(target.exists())
         assertTrue(temp.root.listFiles()!!.isEmpty())
+    }
+
+    @Test fun downloadFallsBackToGitHubAfterMirrorChecksumFailure() = runTest {
+        server.enqueue(MockResponse().setBody(Buffer().write(apk.copyOf().also { it[0] = 99 })))
+        server.enqueue(MockResponse().setBody(Buffer().write(apk)))
+        val target = temp.root.resolve("lumy.apk")
+        val mirror = server.url("/mirror").toString()
+
+        client.download(info, mirror, target) { _, _ -> }
+
+        assertArrayEquals(apk, target.readBytes())
+        assertEquals(listOf(target), temp.root.listFiles()!!.toList())
+        assertEquals("/mirror/$github/owner/repo/releases/download/v0.3.0/app-v0.3.0.apk", server.takeRequest().path)
+        assertEquals("/owner/repo/releases/download/v0.3.0/app-v0.3.0.apk", server.takeRequest().path)
     }
 
     @Test fun downloadRejectsTruncatedFile() = runTest {

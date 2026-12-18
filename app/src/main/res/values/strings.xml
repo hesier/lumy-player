@@ -430,8 +430,8 @@
     <string name="update_auto_check_detail">At most once a day, when the app opens</string>
     <string name="update_mirror">Download mirror</string>
     <string name="update_mirror_detail">Check and download updates through a mirror when GitHub is slow or blocked</string>
-    <string name="update_mirror_url">Mirror address</string>
-    <string name="update_mirror_url_detail">The GitHub address is appended to it. Leave blank to use the default</string>
+    <string name="update_mirror_url">Mirror addresses</string>
+    <string name="update_mirror_url_detail">Comma-separated; leave blank for defaults. Falls back to GitHub if all fail</string>
     <string name="update_title">New version %1$s</string>
     <string name="update_summary">Current version %1$s · download size %2$s</string>
     <string name="update_now">Update</string>
@@ -703,4 +703,14 @@
     <string name="proxy_protocol_http" translatable="false">HTTP</string>
     <string name="proxy_protocol_https" translatable="false">HTTPS</string>
     <string name="proxy_protocol_socks" translatable="false">SOCKS5</string>
+    <string name="update_mirror_test">Test mirrors</string>
+    <string name="update_mirror_testing">Testing…</string>
+    <string name="update_mirror_not_tested">Not tested</string>
+    <string name="update_mirror_test_summary">%1$d of %2$d available</string>
+    <string name="update_mirror_test_available">Available · version %1$s</string>
+    <string name="update_mirror_test_dns">Domain could not be resolved</string>
+    <string name="update_mirror_test_timeout">Connection timed out</string>
+    <string name="update_mirror_test_invalid_url">Invalid address</string>
+    <string name="update_mirror_test_invalid_manifest">Invalid update manifest</string>
+    <string name="update_mirror_test_failed">Unavailable · %1$s</string>
 </resources>

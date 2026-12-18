@@ -340,9 +340,15 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("use_update_mirror", false)
         set(v) = prefs.edit().putBoolean("use_update_mirror", v).apply()
 
-    /** 留空恢复默认镜像 */
+    /** A blank value or the retired default uses the built-in mirror list. */
     var updateMirrorUrl: String
-        get() = prefs.getString("update_mirror_url", null)?.takeIf { it.isNotBlank() } ?: DEFAULT_UPDATE_MIRROR
+        get() {
+            val saved = prefs.getString("update_mirror_url", null)?.trim().orEmpty()
+            val address = saved.removePrefix("https://").removePrefix("http://").trimEnd('/')
+            val hasAddress = saved.any { !it.isWhitespace() && it != ',' && it != '，' }
+            return saved.takeIf { hasAddress && !address.equals("ghfast.top", ignoreCase = true) }
+                ?: DEFAULT_UPDATE_MIRRORS
+        }
         set(v) = prefs.edit().putString("update_mirror_url", v.trim()).apply()
 
     val updateMirror: String? get() = updateMirrorUrl.takeIf { useUpdateMirror }
@@ -369,7 +375,8 @@ class Settings(context: Context) {
         const val PLAYLISTS_ID = "__playlists"
         const val FAVORITES_ID = "__favorites"
         /** GitHub 下载代理：原地址拼在它后面 */
-        const val DEFAULT_UPDATE_MIRROR = "https://ghfast.top/"
+        const val DEFAULT_UPDATE_MIRRORS =
+            "https://gh-proxy.org/, https://edgeone.gh-proxy.org/, https://gitproxy.127731.xyz/, https://gh.ddlc.top/"
         val SUBTITLE_SCALES = listOf(0.6f, 0.8f, 1f, 1.25f, 1.5f)
         val HOLD_SPEEDS = listOf(1.25f, 1.5f, 2f, 2.5f, 3f)
         val SEEK_INTERVALS = listOf(5, 10, 15, 30, 60, 120)
