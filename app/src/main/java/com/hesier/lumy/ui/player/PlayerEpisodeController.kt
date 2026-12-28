@@ -6,11 +6,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.hesier.lumy.R
+import com.hesier.lumy.core.HttpStatusException
 import com.hesier.lumy.core.HubStyle
 import com.hesier.lumy.core.MediaDetail
 import com.hesier.lumy.core.MediaItem
 import com.hesier.lumy.core.MediaServer
 import com.hesier.lumy.core.MediaType
+import com.hesier.lumy.core.ServerKind
 import com.hesier.lumy.databinding.ActivityPlayerBinding
 import com.hesier.lumy.ui.ThemedActivity
 import com.hesier.lumy.ui.widget.CardAdapter
@@ -57,7 +59,12 @@ internal class PlayerEpisodeController(
         if (playlistId != null || item.type != MediaType.EPISODE) return
         val currentGeneration = generation
         nextJob = activity.lifecycleScope.launch {
-            val next = attempt { server.nextEpisode(item) }.getOrNull()
+            val next = attempt { server.nextEpisode(item) }.onFailure { error ->
+                if (server.session.kind == ServerKind.EMBY) {
+                    val reason = (error as? HttpStatusException)?.code ?: error.javaClass.simpleName
+                    DebugLog.i(TAG, "Emby next episode lookup failed: $reason")
+                }
+            }.getOrNull()
             if (generation == currentGeneration) nextEpisode = next
         }
     }

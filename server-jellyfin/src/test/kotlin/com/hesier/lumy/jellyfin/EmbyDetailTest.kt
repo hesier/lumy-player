@@ -1,5 +1,7 @@
 package com.hesier.lumy.jellyfin
 
+import com.hesier.lumy.core.MediaItem
+import com.hesier.lumy.core.MediaType
 import com.hesier.lumy.core.ServerKind
 import com.hesier.lumy.core.ServerSession
 import kotlinx.coroutines.runBlocking
@@ -111,5 +113,102 @@ class EmbyDetailTest {
         val list = request()
         assertEquals("/emby/Shows/show/Episodes", list.encodedPath)
         assertEquals("season", list.queryParameter("SeasonId"))
+    }
+
+    private val current = MediaItem(
+        "e3", MediaType.EPISODE, "Three", parentId = "s1", grandparentId = "show",
+        seasonNumber = 1, episodeNumber = 3,
+    )
+
+    private fun episode(number: Int, season: Int = 1) =
+        """{"Id":"e$number","Type":"Episode","ParentIndexNumber":$season,"IndexNumber":$number}"""
+
+    private fun episodes(vararg rows: String) = respond("""{"Items":[${rows.joinToString()}]}""")
+
+    @Test
+    fun embyUsesServerPlacementOfSpecials() = runBlocking {
+        respond("""{"Id":"s1","Type":"Season","SeriesId":"show"}""")
+        episodes(episode(0, 0), episode(3), episode(4))
+        episodes(episode(3), episode(4), episode(0, 0))
+        val server = server()
+        assertEquals(listOf("e3", "e4", "e0"), server.children("s1").map { it.id })
+        request()
+        request()
+        assertEquals("s1", request().queryParameter("SeasonId"))
+        episodes(episode(4), episode(0, 0))
+        assertEquals("e0", server.nextEpisode(current.copy(id = "e4", episodeNumber = 4))?.id)
+        episodes(episode(0, 0))
+        assertEquals(null, server.nextEpisode(current.copy(id = "e0", seasonNumber = 0))?.id)
+    }
+
+    @Test
+    fun embyKeepsCompleteListWhenAiringOrderIsPartial() = runBlocking {
+        respond("""{"Id":"s1","Type":"Season","SeriesId":"show"}""")
+        episodes(episode(3), episode(0, 0), episode(4))
+        episodes(episode(3), episode(4))
+        assertEquals(listOf("e3", "e0", "e4"), server().children("s1").map { it.id })
+    }
+
+    @Test
+    fun embyRecoversMalformedOrMissingNextPageFromSeason() = runBlocking {
+        val server = server()
+        for (page in listOf(listOf(1, 2), listOf(4), listOf(3, 3), listOf(3, 5), listOf(3), emptyList())) {
+            episodes(*page.map { episode(it) }.toTypedArray())
+            episodes(episode(4), episode(3))
+            assertEquals("e4", server.nextEpisode(current)?.id)
+            assertEquals("e3", request().queryParameter("StartItemId"))
+            assertEquals("s1", request().queryParameter("ParentId"))
+        }
+    }
+
+    @Test
+    fun embyCanFindNextWithoutSeriesId() = runBlocking {
+        episodes(episode(3), episode(4))
+        assertEquals("e4", server().nextEpisode(current.copy(grandparentId = null))?.id)
+        assertEquals("s1", request().queryParameter("ParentId"))
+    }
+
+    @Test
+    fun embySkipsEmptySeasonAfterMissingNextRoute() = runBlocking {
+        web.enqueue(MockResponse().setResponseCode(404))
+        episodes(episode(3))
+        episodes(
+            """{"Id":"s3","Type":"Season","IndexNumber":3}""",
+            """{"Id":"s1","Type":"Season","IndexNumber":1}""",
+            """{"Id":"s2","Type":"Season","IndexNumber":2}""",
+        )
+        episodes()
+        web.enqueue(MockResponse().setResponseCode(404))
+        episodes(episode(1, 3))
+        assertEquals("e1", server().nextEpisode(current)?.id)
+        assertEquals(6, web.requestCount)
+    }
+
+    @Test
+    fun embyStopsAtEndAndDoesNotRepeatCurrentEpisode() = runBlocking {
+        episodes(episode(3))
+        episodes(episode(3), episode(3))
+        episodes("""{"Id":"s1","Type":"Season","IndexNumber":1}""")
+        assertEquals(null, server().nextEpisode(current))
+        assertEquals(3, web.requestCount)
+    }
+
+    @Test
+    fun embyDoesNotRetryForbiddenNextRequest() = runBlocking {
+        web.enqueue(MockResponse().setResponseCode(403))
+        val error = runCatching { server().nextEpisode(current) }.exceptionOrNull()
+        assertEquals(403, (error as JellyfinHttpException).code)
+        assertEquals(1, web.requestCount)
+    }
+
+    @Test
+    fun jellyfinNextKeepsOriginalServerOrderAndSingleRequest() = runBlocking {
+        episodes(episode(3), episode(5))
+        assertEquals("e5", server(ServerKind.JELLYFIN).nextEpisode(current)?.id)
+        val url = request()
+        assertEquals("/emby/Shows/show/Episodes", url.encodedPath)
+        assertEquals("e3", url.queryParameter("StartItemId"))
+        assertEquals("2", url.queryParameter("Limit"))
+        assertEquals(1, web.requestCount)
     }
 }

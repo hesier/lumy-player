@@ -33,7 +33,9 @@ import kotlinx.coroutines.coroutineScope
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
 import java.util.Collections
+import java.util.logging.Logger
 import java.util.concurrent.TimeUnit
 
 /**
@@ -296,11 +298,71 @@ class JellyfinMediaServer(
     )
 
     override suspend fun nextEpisode(episode: MediaItem): MediaItem? {
+        if (kind == ServerKind.EMBY) return embyNextEpisode(episode)
         val seriesId = episode.grandparentId ?: return null
         val list = get<ItemsResult>(
             userUrl("Shows/$seriesId/Episodes").addAll("StartItemId" to episode.id, "Limit" to "2").withFields(),
         ).items
         return list.dropWhile { it.id != episode.id }.getOrNull(1)?.toItem()
+    }
+
+    private suspend fun embyNextEpisode(episode: MediaItem): MediaItem? {
+        val seriesId = episode.grandparentId?.takeIf { it.isNotBlank() }
+        val seasonId = episode.parentId?.takeIf { it.isNotBlank() }
+        if (seriesId != null) {
+            val query = userUrl("Shows/$seriesId/Episodes").addAll("StartItemId" to episode.id, "Limit" to "2")
+            val page = optionalEmbyEpisodes(query)
+            val first = page.firstOrNull()
+            if (first?.id == episode.id) {
+                val next = page.getOrNull(1)
+                if (next != null && next.isSuccessorOf(episode)) return next.toItem()
+                // A special at the end of the airing order must not restart season zero.
+                if (next == null && episode.seasonNumber == 0) return null
+            }
+        }
+        if (seasonId == null) return null
+        val season = embyEpisodes(seasonId, seriesId).distinctBy { it.id }
+        val index = season.indexOfFirst { it.id == episode.id }
+        if (index < 0) return null
+        season.getOrNull(index + 1)?.let { return it.toItem() }
+        if (episode.seasonNumber == 0) return null
+        val show = seriesId ?: item(seasonId, "ParentId")?.let { it.seriesId ?: it.parentId }
+        if (show.isNullOrBlank()) return null
+        return embyFollowingSeason(show, seasonId, episode)
+    }
+
+    private suspend fun optionalEmbyEpisodes(query: HttpUrl.Builder): List<BaseItem> {
+        return try {
+            get<ItemsResult>(query.withFields()).items
+        } catch (error: IOException) {
+            if (error is JellyfinHttpException && error.code in listOf(401, 403, 429)) throw error
+            val reason = (error as? JellyfinHttpException)?.code ?: error.javaClass.simpleName
+            Logger.getLogger("LumyPlayer").warning("Emby episode lookup failed ($reason), using season fallback")
+            emptyList()
+        }
+    }
+
+    private fun BaseItem.isSuccessorOf(current: MediaItem): Boolean {
+        if (id.isBlank() || id == current.id || type != "Episode") return false
+        if (seriesId != null && seriesId != current.grandparentId) return false
+        // Specials and season boundaries follow the server's airing order.
+        val season = current.seasonNumber ?: return true
+        if (season == 0 || parentIndexNumber == 0) return true
+        if (parentIndexNumber != null && parentIndexNumber != season) return parentIndexNumber == season + 1
+        val number = current.episodeNumber ?: return true
+        return indexNumber == null || indexNumber == number + 1
+    }
+
+    private suspend fun embyFollowingSeason(show: String, seasonId: String, current: MediaItem): MediaItem? {
+        val seasons = get<ItemsResult>(userUrl("Shows/$show/Seasons").withFields()).items
+        val number = current.seasonNumber ?: seasons.find { it.id == seasonId }?.indexNumber ?: return null
+        if (number <= 0) return null
+        val later = seasons.filter { it.id != seasonId && (it.indexNumber ?: 0) > number }
+        for (season in later.sortedBy { it.indexNumber }) {
+            val first = embyEpisodes(season.id, show).firstOrNull { it.id != current.id }
+            if (first != null) return first.toItem()
+        }
+        return null
     }
 
     override fun danmakuResource(itemId: String): com.hesier.lumy.core.ServerDanmaku {
@@ -336,7 +398,7 @@ class JellyfinMediaServer(
     override suspend fun children(id: String): List<MediaItem> {
         val parent = item(id, "") ?: return emptyList()
         if (kind == ServerKind.EMBY && parent.type == "Season") {
-            return embyEpisodes(id, parent).map { it.toItem() }
+            return embyEpisodes(id, parent.seriesId ?: parent.parentId).map { it.toItem() }
         }
         val b = when (parent.type) {
             "Series" -> userUrl("Shows/$id/Seasons")
@@ -346,7 +408,7 @@ class JellyfinMediaServer(
         return get<ItemsResult>(b.withFields()).items.map { it.toItem() }
     }
 
-    private suspend fun embyEpisodes(seasonId: String, season: BaseItem): List<BaseItem> {
+    private suspend fun embyEpisodes(seasonId: String, seriesId: String?): List<BaseItem> {
         // Some Emby servers omit SeriesId, so start with the season itself.
         val query = userUrl("Users/$userId/Items").addAll(
             "ParentId" to seasonId, "Recursive" to "true", "IsFolder" to "false",
@@ -354,15 +416,24 @@ class JellyfinMediaServer(
             "SortOrder" to "Ascending",
         ).withFields()
         val episodes = getOrNullOn404<ItemsResult>(query)?.items.orEmpty()
-        val seriesId = season.seriesId ?: season.parentId
-        val result = if (episodes.isEmpty() && !seriesId.isNullOrBlank()) {
-            val fallback = userUrl("Shows/$seriesId/Episodes").addQueryParameter("SeasonId", seasonId)
-            get<ItemsResult>(fallback.withFields()).items
-        } else {
-            episodes
+        if (seriesId.isNullOrBlank()) return episodes.inSeasonOrder()
+        val bySeason = userUrl("Shows/$seriesId/Episodes").addQueryParameter("SeasonId", seasonId)
+        if (episodes.isEmpty()) {
+            return getOrNullOn404<ItemsResult>(bySeason.withFields())?.items.orEmpty().inSeasonOrder()
         }
+        if (!episodes.hasMixedSpecials()) return episodes.inSeasonOrder()
+        // Use airing order only if the alternate endpoint covers the same episodes.
+        val ordered = optionalEmbyEpisodes(bySeason).distinctBy { it.id }
+        return if (ordered.map { it.id }.toSet() == episodes.map { it.id }.toSet()) ordered else episodes
+    }
+
+    private fun List<BaseItem>.hasMixedSpecials(): Boolean =
+        any { it.parentIndexNumber == 0 } && any { (it.parentIndexNumber ?: 0) > 0 }
+
+    private fun List<BaseItem>.inSeasonOrder(): List<BaseItem> {
+        if (hasMixedSpecials()) return this
         // Some servers ignore SortBy and return items in scan order.
-        return result.sortedWith(
+        return sortedWith(
             compareBy<BaseItem> { it.parentIndexNumber ?: Int.MAX_VALUE }
                 .thenBy { it.indexNumber ?: Int.MAX_VALUE },
         )

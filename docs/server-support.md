@@ -53,7 +53,7 @@ Jellyfin/Emby build the first-letter index by paging lightweight Items with the 
 
 fnOS builds its title-sorted first-letter index by paging the same query used for the grid, keeping the actual returned order and all active filters. It adds no separate index cache and reuses the existing catalog cache. Scans above 100,000 items, repeated entries, changing totals or incomplete catalog mapping hide the index instead of exposing unreliable jump offsets. This index is covered by unit tests; it has not been independently validated across server versions.
 
-Next-episode handling has boundaries: Plex takes the first episode of the immediately following season and does not continue past an empty season; Jellyfin/Emby depend on server ordering of all episodes; fnOS sorts season and episode numbers and skips subsequent empty seasons. These code paths do not establish playback validation for every special episode-ordering case.
+Next-episode handling has boundaries: Plex takes the first episode of the immediately following season and does not continue past an empty season; Jellyfin uses server episode order. Emby prefers the server’s next episode and checks the season list if that lookup fails or returns an inconsistent result. For mixed seasons, Emby uses the server’s airing order when both lists contain the same episodes; fnOS sorts season and episode numbers and skips subsequent empty seasons. These code paths do not establish playback validation for every special episode-ordering case.
 
 ## Playback, audio and subtitles
 
