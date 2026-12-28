@@ -30,7 +30,9 @@ import io.github.peerless2012.ass.media.type.AssRenderType
 import okhttp3.OkHttpClient
 
 /** 播放器和它的 ASS 字幕处理器（libass），两者一起创建、一起释放 */
-class PlayerBundle(val player: ExoPlayer, val ass: AssHandler, val codecs: LumyCodecSelector, val pgs: PgsTrackSelection, val subtitles: DualSubtitleTrackSelector, val secondaryAss: AssHandler)
+class PlayerBundle(val player: ExoPlayer, val ass: AssHandler, val codecs: LumyCodecSelector, val pgs: PgsTrackSelection, val subtitles: DualSubtitleTrackSelector, val secondaryAss: AssHandler) {
+    internal lateinit var network: OkHttpDataSource.Factory
+}
 
 /** Route failed/unavailable Dolby Vision to HEVC; P5 retains its original, uncorrected colors. */
 class LumyCodecSelector(
@@ -155,6 +157,7 @@ object PlayerFactory {
             .build()
         subtitles.attachAss(player, ass, secondaryAss)
         return PlayerBundle(player = player, ass = ass, codecs = codecs, pgs = pgs, subtitles = subtitles, secondaryAss = secondaryAss)
+            .also { it.network = network }
     }
 
     /**

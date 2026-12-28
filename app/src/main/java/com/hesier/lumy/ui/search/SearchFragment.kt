@@ -14,15 +14,19 @@ import androidx.core.view.doOnNextLayout
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
-import com.hesier.lumy.core.MediaItem
 import com.hesier.lumy.R
+import com.hesier.lumy.core.Hub
+import com.hesier.lumy.core.MediaItem
 import com.hesier.lumy.databinding.FragmentSearchBinding
+import com.hesier.lumy.ui.Navigator
+import com.hesier.lumy.ui.home.HomeActivity
 import com.hesier.lumy.ui.home.HomeHost
 import com.hesier.lumy.ui.home.ItemChangeListener
 import com.hesier.lumy.ui.widget.HubRowAdapter
-import com.hesier.lumy.ui.widget.displayTitle
+import com.hesier.lumy.ui.widget.ItemMenu
 import com.hesier.lumy.ui.widget.StartAlignedLayoutManager
 import com.hesier.lumy.ui.widget.attempt
+import com.hesier.lumy.ui.widget.displayTitle
 import com.hesier.lumy.ui.widget.enableDpadNavigation
 import com.hesier.lumy.ui.widget.readableMessage
 import kotlinx.coroutines.Job
@@ -40,6 +44,9 @@ class SearchFragment : Fragment(), ItemChangeListener {
     private var requestVersion = 0
     private var phoneDialog: PhoneSearchDialog? = null
     private var resultQuery = ""
+    private var sources: SearchSources? = null
+    private var coordinator: SearchCoordinator? = null
+    private var followFirstResult = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentSearchBinding.inflate(inflater, container, false)
@@ -48,14 +55,22 @@ class SearchFragment : Fragment(), ItemChangeListener {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         binding.rows.layoutManager = StartAlignedLayoutManager(requireContext(), RecyclerView.VERTICAL)
+        sources = SearchSources(binding).apply {
+            bind {
+                hideKeyboard()
+                schedule(binding.query.text.toString(), 0)
+            }
+        }
+        binding.searchStatus.setOnClickListener { coordinator?.let { sources?.showStatus(it) } }
         binding.query.enableDpadNavigation { direction ->
             when (direction) {
                 View.FOCUS_DOWN -> {
-                    focusResultRow(0, direction)
+                    if (binding.searchStatus.isShown && (adapter?.itemCount ?: 0) == 0) binding.searchStatus.requestFocus()
+                    else focusResultRow(0, direction)
                     null
                 }
                 View.FOCUS_LEFT -> binding.query.focusSearch(direction)
-                View.FOCUS_RIGHT -> binding.phoneSearch
+                View.FOCUS_RIGHT -> binding.searchScopeButton.takeIf { it.isShown } ?: binding.phoneSearch
                 else -> null
             }
         }
@@ -76,6 +91,7 @@ class SearchFragment : Fragment(), ItemChangeListener {
         }
         // 等搜索框挂载后再接收焦点，让侧边栏随焦点离开自动收起。
         binding.query.post {
+            if (_binding == null) return@post
             binding.query.requestFocus()
             showKeyboard()
         }
@@ -99,7 +115,13 @@ class SearchFragment : Fragment(), ItemChangeListener {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        coordinator?.checkAccess()
+    }
+
     override fun onStop() {
+        sources?.close()
         phoneDialog?.dismiss()
         phoneDialog = null
         super.onStop()
@@ -108,6 +130,10 @@ class SearchFragment : Fragment(), ItemChangeListener {
     override fun onDestroyView() {
         requestVersion++
         searchJob?.cancel()
+        coordinator?.cancel()
+        coordinator = null
+        sources?.close()
+        sources = null
         adapter = null
         _binding = null
         super.onDestroyView()
@@ -117,6 +143,16 @@ class SearchFragment : Fragment(), ItemChangeListener {
 
     internal fun moveResultFocus(focused: View, direction: Int, onMoved: () -> Unit): Boolean {
         val current = _binding ?: return false
+        followFirstResult = false
+        if (direction == View.FOCUS_DOWN && current.searchStatus.isShown) {
+            if (focused === current.searchScopeButton || focused === current.phoneSearch) {
+                return current.searchStatus.requestFocus(direction).also { if (it) onMoved() }
+            }
+            if (focused === current.searchStatus) {
+                focusResultRow(0, direction, onMoved)
+                return true
+            }
+        }
         val row = current.rows.findContainingViewHolder(focused) as? HubRowAdapter.Holder ?: return false
         val position = row.bindingAdapterPosition
         if (position == RecyclerView.NO_POSITION) return false
@@ -159,17 +195,27 @@ class SearchFragment : Fragment(), ItemChangeListener {
 
     private fun schedule(query: String, delayMs: Long, focusResults: Boolean = false) {
         searchJob?.cancel()
+        sources?.close()
+        val old = coordinator
+        old?.cancel()
+        coordinator = null
         val version = ++requestVersion
         val q = query.trim()
         binding.progress.visibility = View.GONE
         binding.empty.visibility = View.GONE
-        if (q != resultQuery || q.isEmpty()) {
+        binding.searchStatus.visibility = View.GONE
+        if (q != resultQuery || q.isEmpty() || old != null || sources?.all == true) {
             binding.rows.adapter = null
             adapter = null
+            host.showBackdrop(null)
         }
         if (q.isEmpty()) return
         searchJob = viewLifecycleOwner.lifecycleScope.launch {
             delay(delayMs)
+            if (sources?.all == true) {
+                searchAll(q, focusResults)
+                return@launch
+            }
             binding.progress.visibility = View.VISIBLE
             val result = attempt { host.server.search(q) }
             if (version != requestVersion || _binding == null) return@launch
@@ -201,15 +247,71 @@ class SearchFragment : Fragment(), ItemChangeListener {
         }
     }
 
-    private fun showKeyboard() {
-        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.showSoftInput(binding.query, InputMethodManager.SHOW_IMPLICIT)
+    private fun searchAll(query: String, focusResults: Boolean) {
+        val controls = sources ?: return
+        resultQuery = query
+        followFirstResult = focusResults && binding.query.hasFocus()
+        var firstId: String? = null
+        val search = SearchCoordinator(viewLifecycleOwner.lifecycleScope, controls.entries, query) {
+            val active = coordinator ?: return@SearchCoordinator
+            controls.renderStatus(active.slots, query)
+            val rows = controls.rows(active.slots)
+            val existing = adapter
+            if (existing != null) {
+                existing.update(rows)
+            } else if (rows.isNotEmpty()) {
+                adapter = sourceAdapter(active, rows)
+                binding.rows.adapter = adapter
+            }
+            val nextId = rows.firstOrNull()?.id
+            if (followFirstResult && nextId != null && nextId != firstId) {
+                followTopRow(active)
+            }
+            firstId = nextId
+            if (active.slots.none { it.pending }) followFirstResult = false
+        }
+        coordinator = search
+        search.start()
     }
 
-    private fun hideKeyboard() {
-        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(binding.query.windowToken, 0)
+    private fun followTopRow(search: SearchCoordinator) {
+        val list = binding.rows
+        val before = activity?.currentFocus ?: return
+        if (!binding.query.hasFocus() && !list.hasFocus()) return
+        // A slower server can insert rows above the previously focused card.
+        (list.layoutManager as StartAlignedLayoutManager).scrollToPositionWithOffset(0, 0)
+        list.doOnNextLayout {
+            if (coordinator === search && activity?.currentFocus === before) {
+                focusResultRow(0, View.FOCUS_DOWN)
+            }
+        }
     }
+
+    private fun sourceAdapter(search: SearchCoordinator, rows: List<Hub>): HubRowAdapter {
+        val home = requireActivity() as HomeActivity
+        fun slot(hub: Hub) = search.slots.first { hub.id.startsWith("${it.key}:") }
+        return HubRowAdapter(host.server, rows, {}, {}, {}, onViewAll = { hub ->
+            val origin = slot(hub).source?.takeIf { it.isValid() } ?: return@HubRowAdapter
+            hub.searchScope?.let { scope ->
+                hideKeyboard()
+                val intent = SearchResultsActivity.intent(home, resultQuery, scope, hub.title)
+                startActivity(origin.attach(intent))
+            }
+        }).apply {
+            sourceFor = { hub -> checkNotNull(slot(hub).boundServer) }
+            onSourceFocus = { server, item -> home.showSourceBackdrop(server, item) }
+            onSourceClick = { server, item ->
+                search.sourceFor(server)?.let { Navigator.openWithSource(home, item, it.server) }
+            }
+            onSourceMenu = { server, item ->
+                search.sourceFor(server)?.let { ItemMenu.show(home, it.server, item) { search.refresh(server) } }
+            }
+        }
+    }
+
+    private val keyboard get() = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+    private fun showKeyboard() = keyboard.showSoftInput(binding.query, InputMethodManager.SHOW_IMPLICIT)
+    private fun hideKeyboard() = keyboard.hideSoftInputFromWindow(binding.query.windowToken, 0)
 
     private companion object {
         const val DEBOUNCE_MS = 500L

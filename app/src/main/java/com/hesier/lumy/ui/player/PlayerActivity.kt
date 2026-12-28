@@ -14,6 +14,7 @@ import android.widget.Toast
 import com.hesier.lumy.ui.ThemedActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
@@ -36,6 +37,7 @@ import com.hesier.lumy.core.PlaybackRequest
 import com.hesier.lumy.core.PlaybackState
 import com.hesier.lumy.core.ServerKind
 import com.hesier.lumy.LumyApp
+import com.hesier.lumy.MediaSourceSession
 import com.hesier.lumy.util.diagnostics.PlaybackDiagnostics
 import com.hesier.lumy.net.DiagnosticJournal.Event
 import com.hesier.lumy.net.DiagnosticJournal.Metric
@@ -62,9 +64,11 @@ class PlayerActivity : ThemedActivity() {
     override val alwaysDark get() = true
 
     private lateinit var binding: ActivityPlayerBinding
+    private lateinit var mediaSession: MediaSourceSession
     private lateinit var server: MediaServer
     private lateinit var danmakuProbe: DanmakuProbe
     private lateinit var danmaku: PlayerDanmaku
+    private lateinit var playbackNetwork: OkHttpDataSource.Factory
     private lateinit var player: ExoPlayer
     private lateinit var codecs: LumyCodecSelector
     private lateinit var mediaItems: PlayerMediaItems
@@ -145,22 +149,26 @@ class PlayerActivity : ThemedActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = LumyApp.instance
-        intent.getStringExtra(EXTRA_SERVER_ID)?.let { sid ->
-            val target = app.store.servers.firstOrNull { it.id == sid } ?: return finish()
-            if (target.id != app.currentEntry?.id) app.switchTo(target.id)
+        if (!MediaSourceSession.isExplicit(intent)) {
+            // Only Watch Next deep links should change the sidebar selection.
+            intent.getStringExtra(EXTRA_SERVER_ID)?.let { sid ->
+                val target = app.store.servers.firstOrNull { it.id == sid } ?: return finish()
+                if (target.id != app.currentEntry?.id) app.switchTo(target.id)
+            }
+            if (com.hesier.lumy.ui.login.PlexHomeNavigation.gate(this)) return
         }
-        if (com.hesier.lumy.ui.login.PlexHomeNavigation.gate(this)) return
-        server = app.currentServer() ?: return finish()
+        mediaSession = MediaSourceSession.resolve(this) ?: return finish()
+        server = mediaSession.server
         binding = ActivityPlayerBinding.inflate(layoutInflater)
         setContentView(binding.root)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         device = DeviceProfile(this, settings.allowSoftwareVideoDecoding)
-        selection = PlaybackSelection(settings, device) { server }
+        selection = PlaybackSelection(settings, device, serverId = mediaSession.entry.id) { server }
         offsets.audioDelayMs = settings.audioDelayMs
         refreshRate = RefreshRateMatcher(this)
         val startupTransfer = startupTiming?.let(::PlaybackStartupTimingTransfer)
-        val playbackHttp = app.serverHttp(app.currentEntry)
+        val playbackHttp = app.serverHttp(mediaSession.entry)
         val bundle = PlayerFactory.create(
             this, playbackHttp, server.playbackHeaders(), offsets,
             passthrough = settings.passthrough, allowSoftwareVideo = settings.allowSoftwareVideoDecoding,
@@ -168,6 +176,7 @@ class PlayerActivity : ThemedActivity() {
             transferListener = startupTransfer,
             callFactory = startupTransfer?.callFactory(playbackHttp),
         )
+        playbackNetwork = bundle.network
         player = bundle.player
         codecs = bundle.codecs
         mediaItems = PlayerMediaItems(bundle.pgs, selection)
@@ -225,13 +234,13 @@ class PlayerActivity : ThemedActivity() {
         val startupAttempt = startupTiming?.begin(withDetail = true)
         loadJob = lifecycleScope.launch {
             val id = intent.getStringExtra(EXTRA_ID)!!
-            val loaded = attempt { LumyApp.instance.withReconnect { it.detail(id) } }
+            val loaded = attempt { mediaSession.withReconnect { it.detail(id) } }
             if (!isActive || isFinishing || isDestroyed) return@launch
             detail = loaded.getOrElse {
                 return@launch showError(it.readableMessage())
             }
             startupTiming?.mark(startupAttempt, Stage.DETAIL_END)
-            LumyApp.instance.currentServer()?.let { server = it }
+            server = mediaSession.server
             val v = detail.versions.firstOrNull { it.id == intent.getStringExtra("watch_next_version_id") }
                 ?: detail.versions.getOrNull(intent.getIntExtra(EXTRA_VERSION, 0)) ?: detail.versions.firstOrNull()
                 ?: return@launch showError(getString(R.string.no_playable_file))
@@ -316,7 +325,7 @@ class PlayerActivity : ThemedActivity() {
         tracks.dual.clear()
         selection.selectVersion(v, showId)
         intent.putExtra("watch_next_version_id", v.id)
-        danmaku.bind(server, detail, v, LumyApp.instance.currentEntry?.id.orEmpty())
+        danmaku.bind(server, detail, v, mediaSession.entry.id)
         doviHevcFallback = false
         codecs.softwareVideoMime = null
         DebugLog.i(TAG, "tracks audio=${selection.audio?.title} subtitle=${selection.subtitle?.title}")
@@ -359,6 +368,7 @@ class PlayerActivity : ThemedActivity() {
 
     private fun start(positionMs: Long, playWhenReady: Boolean = true,
         startupAttempt: PlaybackStartupTiming.Attempt? = null) {
+        if (!mediaSession.isValid()) return finish()
         sourceReady = false
         val timingAttempt = startupAttempt?.takeIf { startupTiming?.isActive(it) == true } ?: startupTiming?.begin()
         seek.cancel()
@@ -367,6 +377,8 @@ class PlayerActivity : ThemedActivity() {
         tracks.prepare()
         // 换字幕 / 音轨 / 画质等重新起播时，旧会话要先报停止，否则服务端的“正在播放”里会一直留着它
         endSession()
+        server = mediaSession.server
+        playbackNetwork.setDefaultRequestProperties(server.playbackHeaders())
         // Stop the old source before waiting for the next one so it cannot finish or report for it.
         player.stop()
         startupTiming?.mark(timingAttempt, Stage.PLAN_BEGIN)
@@ -789,6 +801,10 @@ class PlayerActivity : ThemedActivity() {
         progressJob = lifecycleScope.launch {
             while (isActive) {
                 delay(10_000)
+                if (mediaSession.explicit && !mediaSession.isValid()) {
+                    finish()
+                    return@launch
+                }
                 if (player.isPlaying) {
                     val v = player.videoFormat
                     DebugLog.i(TAG, "stats pos=${positionMs / 1000}s video=${v?.width}x${v?.height} ${v?.sampleMimeType} audio=${player.audioFormat?.sampleMimeType} dropped=${info.droppedFrames} buffer=${(player.bufferedPosition - player.currentPosition) / 1000}s")
@@ -834,7 +850,8 @@ class PlayerActivity : ThemedActivity() {
     }
 
     private fun stopSession(req: PlaybackRequest) {
-        LumyApp.instance.report { server.stopPlayback(req) }
+        val target = server
+        LumyApp.instance.report { target.stopPlayback(req) }
     }
 
     /** 地址可能变了：先确认 / 重新选可用地址，再用新的服务器实例起播 */
@@ -845,10 +862,10 @@ class PlayerActivity : ThemedActivity() {
         lifecycleScope.launch {
             // 网络刚断开时立即重试大多还是失败，稍等一下
             if (networkRetries > 1) delay(NETWORK_RETRY_DELAY_MS)
-            val app = LumyApp.instance
-            if (attempt { app.reconnect() }.getOrDefault(false)) app.currentServer()?.let { server = it }
-            // 等待期间用户可能已经换了集或改了设置，以那次起播为准
-            if (request === req) start(positionMs)
+            attempt { mediaSession.reconnect() }
+            // Do not replace a newer playback request while reconnecting.
+            if (request !== req || isFinishing || isDestroyed) return@launch
+            start(positionMs)
         }
     }
 
@@ -885,6 +902,11 @@ class PlayerActivity : ThemedActivity() {
         } else {
             binding.state.showMessage(getString(R.string.player_error, message))
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::mediaSession.isInitialized && !mediaSession.isValid()) finish()
     }
 
     override fun onStop() {

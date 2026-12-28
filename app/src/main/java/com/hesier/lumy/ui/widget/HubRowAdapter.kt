@@ -5,6 +5,7 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.View
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.hesier.lumy.core.Hub
@@ -26,10 +27,17 @@ class HubRowAdapter(
     private val onViewAll: ((Hub) -> Unit)? = null,
 ) : RecyclerView.Adapter<HubRowAdapter.Holder>() {
 
+    internal var sourceFor: ((Hub) -> MediaServer)? = null
+    internal var onSourceFocus: ((MediaServer, MediaItem) -> Unit)? = null
+    internal var onSourceClick: ((MediaServer, MediaItem) -> Unit)? = null
+    internal var onSourceMenu: ((MediaServer, MediaItem) -> Unit)? = null
+
     // 各行共用卡片 View 池，减少滚动时的 inflate。默认每种只留 5 张，一行就有十来张，不够用
     private val pool = RecyclerView.RecycledViewPool().apply {
         HubStyle.values().forEach { setMaxRecycledViews(it.ordinal, POOL_SIZE) }
     }
+
+    private var rowSources = emptyMap<String, MediaServer>()
 
     /** 每一行上次停留的位置：上下切换回来时回到原处，不会按几何位置随便选一张 */
     private val lastPositions = HashMap<String, Int>()
@@ -41,7 +49,20 @@ class HubRowAdapter(
         val sameRows = newHubs.map { it.id to it.style } == hubs.map { it.id to it.style }
         val oldHubs = hubs
         hubs = newHubs
-        if (sameRows) {
+        val resolve = sourceFor
+        if (resolve != null) {
+            val previous = rowSources
+            rowSources = newHubs.associate { it.id to resolve(it) }
+            // A slower source can insert rows above a focused card.
+            DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                override fun getOldListSize() = oldHubs.size
+                override fun getNewListSize() = newHubs.size
+                override fun areItemsTheSame(old: Int, new: Int) =
+                    oldHubs[old].id == newHubs[new].id && oldHubs[old].style == newHubs[new].style
+                override fun areContentsTheSame(old: Int, new: Int) =
+                    oldHubs[old] == newHubs[new] && previous[oldHubs[old].id] === rowSources[newHubs[new].id]
+            }).dispatchUpdatesTo(this)
+        } else if (sameRows) {
             hubs.forEachIndexed { index, hub ->
                 if (hub != oldHubs[index]) notifyItemChanged(index)
             }
@@ -62,7 +83,10 @@ class HubRowAdapter(
 
     override fun onBindViewHolder(holder: Holder, position: Int) = holder.bind(hubs[position])
 
-    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) = prewarm(recyclerView)
+    override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
+        sourceFor?.let { resolve -> rowSources = hubs.associate { it.id to resolve(it) } }
+        prewarm(recyclerView)
+    }
 
     /**
      * 主线程空闲时一张一张预先创建卡片放进池里。新的一行滚进来要一次创建十几张卡片，
@@ -92,6 +116,7 @@ class HubRowAdapter(
 
     inner class Holder(private val b: ItemHubRowBinding) : RecyclerView.ViewHolder(b.root) {
         private var boundId: String? = null
+        private var boundSource: MediaServer? = null
         private var cards: CardAdapter? = null
 
         init {
@@ -120,17 +145,30 @@ class HubRowAdapter(
             b.viewAll.visibility = if (hub.searchScope != null && onViewAll != null) View.VISIBLE else View.GONE
             b.viewAll.contentDescription = b.root.context.getString(R.string.search_view_all_category, b.title.text)
             b.viewAll.setOnClickListener { onViewAll?.invoke(hub) }
+            val source = rowSources[hub.id] ?: server
             val existing = cards
             if (existing != null && boundId == hub.id) {
+                if (boundSource !== source) {
+                    boundSource = source
+                    existing.updateServer(source)
+                    if (b.items.hasFocus()) hub.items.getOrNull(lastPositions[hub.id] ?: 0)?.let {
+                        onSourceFocus?.invoke(source, it)
+                    }
+                }
                 existing.submit(hub.items)
                 return
             }
+            boundSource = source
             boundId = hub.id
             val rowId = hub.id
-            cards = CardAdapter(server, hub.style, onFocused = { item ->
+            cards = CardAdapter(source, hub.style, onFocused = { item ->
                 cards?.indexOf(item.id)?.takeIf { it >= 0 }?.let { lastPositions[rowId] = it }
-                onFocused(item)
-            }, onClick, onLongClick).also { it.submit(hub.items) }
+                onSourceFocus?.invoke(boundSource ?: source, item) ?: onFocused(item)
+            }, onClick = { item ->
+                onSourceClick?.invoke(boundSource ?: source, item) ?: onClick(item)
+            }, onLongClick = { item ->
+                onSourceMenu?.invoke(boundSource ?: source, item) ?: onLongClick(item)
+            }).also { it.submit(hub.items) }
             b.items.adapter = cards
             // 行被回收后重新显示时，滚回上次的位置
             (b.items.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(lastPositions[rowId] ?: 0, 0)

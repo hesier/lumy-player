@@ -181,6 +181,21 @@
     <string name="subtitle_size_large">大</string>
     <string name="subtitle_size_xlarge">特大</string>
 
+    <string name="search_current_server">目前伺服器</string>
+    <string name="search_all_servers">所有伺服器</string>
+    <string name="search_scope_title">搜尋範圍</string>
+    <string name="search_scope_notice">選擇「所有伺服器」後，搜尋字詞會傳送至以下帳號，已鎖定的帳號會略過。</string>
+    <string name="search_status">已完成 %1$d/%2$d · 查看詳情</string>
+    <string name="search_status_error">已完成 %1$d/%2$d · %3$d 個來源無法使用 · 查看詳情</string>
+    <string name="search_sources">各伺服器搜尋狀態</string>
+    <string name="search_pending">搜尋中…</string>
+    <string name="search_timeout">連線逾時 · 重試</string>
+    <string name="search_failed_retry">搜尋失敗 · 重試</string>
+    <string name="search_session_expired">請重新登入此伺服器</string>
+    <string name="search_locked">請先在對應的伺服器解鎖帳號</string>
+    <string name="search_has_results">已找到結果</string>
+    <string name="search_no_matches">無符合結果</string>
+    <string name="search_unavailable">部分伺服器無法使用，請查看詳情或重試。</string>
     <string name="search_hint">搜尋電影、影集</string>
     <string name="phone_search_hint">輸入片名，在電視上搜尋。請使用可信任的區域網路。</string>
     <string name="phone_search_sent">已傳送，請在電視上查看搜尋結果。</string>

@@ -28,41 +28,41 @@ class CardRefreshTest {
         val holder = adapter.createViewHolder(parent, HubStyle.LANDSCAPE.ordinal)
         val label = holder.itemView.findViewById<TextView>(R.id.playback_position)
         val item = MediaItem("progress", MediaType.MOVIE, "Movie", viewOffsetMs = 1_494_000)
-        holder.bind(item)
+        holder.bind(item, 0)
         check(View.VISIBLE == label.visibility && "24:54" == label.text.toString())
-        holder.bind(item.copy(type = MediaType.EPISODE, viewOffsetMs = 5_094_000))
+        holder.bind(item.copy(type = MediaType.EPISODE, viewOffsetMs = 5_094_000), 0)
         check(View.VISIBLE == label.visibility && "1:24:54" == label.text.toString())
         for (position in listOf(null, 0L, -1L)) {
-            holder.bind(item.copy(viewOffsetMs = position))
+            holder.bind(item.copy(viewOffsetMs = position), 0)
             check(View.GONE == label.visibility && label.text.isEmpty())
         }
-        holder.bind(item)
-        holder.bind(null)
+        holder.bind(item, 0)
+        holder.bind(null, 0)
         check(View.GONE == label.visibility && label.text.isEmpty())
         checkEpisodeTime(holder, item.copy(type = MediaType.EPISODE, durationMs = 2_700_000))
         checkWatchedBadges(context)
-        holder.bind(item.copy(type = MediaType.SHOW))
+        holder.bind(item.copy(type = MediaType.SHOW), 0)
         check(View.GONE == label.visibility)
         for (style in listOf(HubStyle.POSTER, HubStyle.PERSON)) {
             val other = CardAdapter(server(), style, {}, {}).createViewHolder(parent, style.ordinal)
-            other.bind(item)
+            other.bind(item, 0)
             check(null == other.itemView.findViewById<TextView>(R.id.playback_position))
         }
     }
 
     private fun checkEpisodeTime(holder: CardAdapter.Holder, episode: MediaItem) {
         val label = holder.itemView.findViewById<TextView>(R.id.playback_position)
-        holder.bind(episode)
+        holder.bind(episode, 0)
         check("24:54 / 45:00" == label.text.toString())
         for (offset in listOf(null, 0L, -1L, 2_700_000L, 3_000_000L)) {
-            holder.bind(episode.copy(viewOffsetMs = offset))
+            holder.bind(episode.copy(viewOffsetMs = offset), 0)
             check(View.VISIBLE == label.visibility && "45:00" == label.text.toString())
         }
-        holder.bind(episode.copy(watched = true))
+        holder.bind(episode.copy(watched = true), 0)
         check("45:00" == label.text.toString())
-        holder.bind(episode.copy(durationMs = 5_400_000, viewOffsetMs = 3_600_000))
+        holder.bind(episode.copy(durationMs = 5_400_000, viewOffsetMs = 3_600_000), 0)
         check("1:00:00 / 1:30:00" == label.text.toString())
-        holder.bind(null)
+        holder.bind(null, 0)
         check(View.GONE == label.visibility && label.text.isEmpty())
     }
 
@@ -75,17 +75,17 @@ class CardRefreshTest {
             val progress = holder.itemView.findViewById<View>(R.id.progress)
             for (type in listOf(MediaType.MOVIE, MediaType.EPISODE, MediaType.SHOW, MediaType.SEASON)) {
                 val item = MediaItem("watched", type, "Watched", watched = true, durationMs = 2_700_000, viewOffsetMs = 1_000)
-                holder.bind(item)
+                holder.bind(item, 0)
                 check(View.VISIBLE == watched.visibility && View.GONE == corner.visibility)
                 check(View.GONE == progress.visibility)
-                holder.bind(item.copy(watched = false, viewOffsetMs = null))
+                holder.bind(item.copy(watched = false, viewOffsetMs = null), 0)
                 check(View.GONE == watched.visibility)
                 check((if (type == MediaType.MOVIE) View.VISIBLE else View.GONE) == corner.visibility)
-                holder.bind(item.copy(type = MediaType.SHOW, unwatchedCount = 2))
+                holder.bind(item.copy(type = MediaType.SHOW, unwatchedCount = 2), 0)
                 check(View.GONE == watched.visibility)
                 val badge = holder.itemView.findViewById<TextView>(R.id.badge)
                 check(View.VISIBLE == badge.visibility && "2" == badge.text.toString())
-                holder.bind(null)
+                holder.bind(null, 0)
                 check(View.GONE == watched.visibility && View.GONE == corner.visibility)
             }
         }

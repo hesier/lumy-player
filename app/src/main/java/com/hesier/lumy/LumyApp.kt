@@ -82,6 +82,7 @@ class LumyApp : Application(), ImageLoaderFactory {
     private var cachedServerId: String? = null
     @Volatile internal var serverProxyDraft: ServerProxyDraft? = null
     private val artworkScopes = Collections.synchronizedMap(WeakHashMap<MediaServer, String>())
+    internal val sourceSessions = mutableMapOf<String, MediaSourceSession>()
     private val serverNetworks = mutableMapOf<String, ServerNetwork>()
     private lateinit var baseHttp: OkHttpClient
 
@@ -188,6 +189,7 @@ class LumyApp : Application(), ImageLoaderFactory {
             settings.setServerProxy(id, policy)
             serverNetworks.remove(id)?.http?.connectionPool?.evictAll()
         }
+        sourceSessions.remove(id)
         if (currentEntry?.id == id) server = null
     }
 
@@ -264,6 +266,7 @@ class LumyApp : Application(), ImageLoaderFactory {
             if (serverProxyDraft === proxyDraft) serverProxyDraft = null
         }
         if (currentEntry?.id == id && (entry.session != session || entry.plexHome?.userId != plexHome?.userId)) WatchNextManager.onServerChanged(this)
+        sourceSessions.remove(id)
         store.update(entry.copy(session = session, accountToken = accountToken ?: entry.accountToken,
             userName = plexHome?.userName, plexHome = plexHome))
         switchTo(id)
@@ -290,6 +293,7 @@ class LumyApp : Application(), ImageLoaderFactory {
     /** 删除后当前服务器变为列表里的第一台；全部删完时 [currentServer] 返回 null */
     fun removeServer(id: String) {
         val wasCurrent = currentEntry?.id == id
+        sourceSessions.remove(id)
         store.remove(id)
         if (wasCurrent) {
             unlockedPlexHomes.clear()
@@ -324,6 +328,7 @@ class LumyApp : Application(), ImageLoaderFactory {
         val fresh = runCatching { (network?.plexResolver ?: plexResolver).resolve(resource) }.getOrNull() ?: return false
         if (store.current != entry) return false
         store.update(entry.copy(session = fresh))
+        sourceSessions[entry.id]?.isValid()
         server = null
         true
     }
@@ -347,6 +352,7 @@ class LumyApp : Application(), ImageLoaderFactory {
         DebugLog.i("LumyConn", "switch ${session.baseUrl} -> ${best.baseUrl}")
         if (store.current != entry) return false
         store.update(entry.copy(session = best))
+        sourceSessions[entry.id]?.isValid()
         server = null
         true
     }
@@ -371,7 +377,7 @@ class LumyApp : Application(), ImageLoaderFactory {
         }
     }
 
-    private fun createServer(entry: SavedServer, network: ServerNetwork? = serverNetwork(entry.id)): MediaServer {
+    internal fun createServer(entry: SavedServer, network: ServerNetwork? = serverNetwork(entry.id)): MediaServer {
         val session = entry.session
         return when (session.kind) {
             ServerKind.PLEX -> PlexMediaServer(session, network?.plex ?: plex)
@@ -395,7 +401,7 @@ class LumyApp : Application(), ImageLoaderFactory {
                     ?: createServer(entry)
             } else null
             val http = draft?.network?.http ?: serverHttp(entry)
-            http.newBuilder().cache(imageCache)
+            http.newBuilder().cache(if (media == null) imageCache else null)
                 .addNetworkInterceptor(FnOsImageInterceptor { media })
                 .build().newCall(request.newBuilder().removeHeader(ARTWORK_SERVER_HEADER).build())
         })

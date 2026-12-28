@@ -13,7 +13,7 @@ import com.hesier.lumy.core.HubStyle
 import com.hesier.lumy.core.MediaItem
 import com.hesier.lumy.core.MediaServer
 import com.hesier.lumy.core.MediaType
-import com.hesier.lumy.LumyApp
+import com.hesier.lumy.MediaSourceSession
 import com.hesier.lumy.R
 import com.hesier.lumy.databinding.ActivityItemListBinding
 import com.hesier.lumy.ui.Navigator
@@ -35,6 +35,7 @@ class ItemListActivity : ThemedActivity() {
     private enum class Kind { CONTAINER, PERSON, LIBRARY_COLLECTIONS, PLAYLISTS, PICK_SEASON }
 
     private lateinit var binding: ActivityItemListBinding
+    private lateinit var source: MediaSourceSession
     private lateinit var server: MediaServer
     private lateinit var adapter: CardAdapter
     private var items: List<MediaItem> = emptyList()
@@ -50,10 +51,16 @@ class ItemListActivity : ThemedActivity() {
     override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
         keyThrottle.shouldDrop(event) || super.dispatchKeyEvent(event)
 
+    override fun onResume() {
+        super.onResume()
+        if (!::source.isInitialized || !source.isValid()) return finish()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (com.hesier.lumy.ui.login.PlexHomeNavigation.gate(this)) return
-        server = LumyApp.instance.currentServer() ?: return finish()
+        if (!MediaSourceSession.isExplicit(intent) && com.hesier.lumy.ui.login.PlexHomeNavigation.gate(this)) return
+        source = MediaSourceSession.resolve(this) ?: return finish()
+        server = source.server
         binding = ActivityItemListBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.title.text = intent.getStringExtra(EXTRA_TITLE)
@@ -118,10 +125,10 @@ class ItemListActivity : ThemedActivity() {
             // 播放列表里点一项就从它开始在列表里播放（接着上次的进度）；菜单键 / 长按里可以进详情
             // The player skips non-playable entries.
             val index = items.subList(0, position).count { it.playable }
-            startActivity(PlayerActivity.intent(this, item.id, 0, PlayerActivity.RESUME_LATEST,
-                playlistId = itemId, playlistIndex = index))
+            startActivity(source.attach(PlayerActivity.intent(this, item.id, 0, PlayerActivity.RESUME_LATEST,
+                playlistId = itemId, playlistIndex = index)))
         } else {
-            Navigator.open(this, item)
+            Navigator.openWithSource(this, item, server)
         }
     }
 
@@ -131,7 +138,7 @@ class ItemListActivity : ThemedActivity() {
         if (isPlaylist && items.isNotEmpty()) {
             binding.actions.addActionButton(R.drawable.ic_play, getString(R.string.play_all)) {
                 val first = items.firstOrNull { it.playable } ?: return@addActionButton
-                startActivity(PlayerActivity.intent(this, first.id, 0, 0, playlistId = itemId, playlistIndex = 0))
+                startActivity(source.attach(PlayerActivity.intent(this, first.id, 0, 0, playlistId = itemId, playlistIndex = 0)))
             }.apply {
                 id = View.generateViewId()
                 nextFocusLeftId = id

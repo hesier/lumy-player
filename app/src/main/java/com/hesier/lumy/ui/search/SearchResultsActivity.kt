@@ -10,7 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.core.view.doOnNextLayout
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.hesier.lumy.LumyApp
+import com.hesier.lumy.MediaSourceSession
 import com.hesier.lumy.R
 import com.hesier.lumy.core.HubStyle
 import com.hesier.lumy.core.MediaItem
@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 /** Full search pages always come from searchItems, never from the preview hub. */
 class SearchResultsActivity : ThemedActivity() {
     private lateinit var binding: ActivitySearchResultsBinding
+    private lateinit var source: MediaSourceSession
     private lateinit var server: MediaServer
     private lateinit var cards: CardAdapter
     private lateinit var layout: GridLayoutManager
@@ -39,24 +40,35 @@ class SearchResultsActivity : ThemedActivity() {
     private var hasMore = true
     private var loading = false
     private var focusedPosition = 0
+    private var restoreOffset = 0
+    private var restoreId: String? = null
     private val query get() = intent.getStringExtra(EXTRA_QUERY).orEmpty()
     private val scope get() = SearchScope(
         MediaType.valueOf(requireNotNull(intent.getStringExtra(EXTRA_TYPE))),
         intent.getStringExtra(EXTRA_LIBRARY),
     )
 
+    override fun onResume() {
+        super.onResume()
+        if (!::source.isInitialized || !source.isValid()) return finish()
+        syncConnection()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (com.hesier.lumy.ui.login.PlexHomeNavigation.gate(this)) return
-        server = LumyApp.instance.currentServer() ?: return finish()
+        if (!MediaSourceSession.isExplicit(intent) && com.hesier.lumy.ui.login.PlexHomeNavigation.gate(this)) return
+        source = MediaSourceSession.resolve(this) ?: return finish()
+        server = source.server
         binding = ActivitySearchResultsBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.title.text = getString(R.string.search_results_title, intent.getStringExtra(EXTRA_TITLE), query)
         focusedPosition = savedInstanceState?.getInt(STATE_POSITION) ?: 0
+        restoreOffset = savedInstanceState?.getInt(STATE_OFFSET) ?: 0
+        restoreId = savedInstanceState?.getString(STATE_ITEM)
         configureGrid()
         binding.more.setOnClickListener { loadPage() }
         binding.more.setOnKeyListener { _, key, event ->
-            if (key != KeyEvent.KEYCODE_DPAD_UP || items.isEmpty()) return@setOnKeyListener false
+            if (key != KeyEvent.KEYCODE_DPAD_UP || cards.itemCount == 0) return@setOnKeyListener false
             if (event.action == KeyEvent.ACTION_DOWN) focusCard(focusedPosition)
             true
         }
@@ -67,22 +79,33 @@ class SearchResultsActivity : ThemedActivity() {
         val width = resources.displayMetrics.widthPixels - (112 * resources.displayMetrics.density).toInt()
         val cell = resources.getDimensionPixelSize(R.dimen.poster_width) + resources.getDimensionPixelSize(R.dimen.card_gap)
         layout = GridLayoutManager(this, (width / cell).coerceAtLeast(3))
-        cards = CardAdapter(server, HubStyle.POSTER,
-            onFocused = { focusedPosition = cards.indexOf(it.id) },
-            onClick = { Navigator.open(this, it) },
-            onLongClick = { ItemMenu.show(this, server, it) { changed ->
-                val index = items.indexOfFirst { item -> item.id == changed.id }
-                if (index >= 0) items[index] = changed
-                cards.update(changed)
-            } })
+        configureCards()
         binding.grid.layoutManager = layout
-        binding.grid.adapter = cards
         binding.grid.addItemDecoration(object : RecyclerView.ItemDecoration() {
             override fun getItemOffsets(outRect: Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
                 outRect.bottom = resources.getDimensionPixelSize(R.dimen.card_gap)
             }
         })
         binding.grid.preferredPosition = { focusedPosition.coerceIn(0, (items.size - 1).coerceAtLeast(0)) }
+    }
+
+    private fun configureCards() {
+        cards = CardAdapter(server, HubStyle.POSTER,
+            onFocused = { focusedPosition = cards.indexOf(it.id) },
+            onClick = { Navigator.openWithSource(this, it, server) },
+            onLongClick = { ItemMenu.show(this, server, it) { changed ->
+                val index = items.indexOfFirst { item -> item.id == changed.id }
+                if (index >= 0) items[index] = changed
+                cards.update(changed)
+            } })
+        cards.submit(items)
+        binding.grid.adapter = cards
+    }
+
+    private fun syncConnection() {
+        if (server === source.server) return
+        server = source.server
+        cards.updateServer(server)
     }
 
     private fun loadPage() {
@@ -93,13 +116,14 @@ class SearchResultsActivity : ThemedActivity() {
         binding.more.text = getString(R.string.search_loading_more)
         val requestedOffset = offset
         lifecycleScope.launch {
-            val result = attempt { server.searchItems(query, scope, requestedOffset, PAGE_SIZE) }
+            val result = attempt { source.withReconnect { it.searchItems(query, scope, requestedOffset, PAGE_SIZE) } }
             loading = false
+            syncConnection()
             val page = result.getOrElse {
                 binding.status.text = getString(R.string.load_failed, it.readableMessage())
                 binding.status.visibility = View.VISIBLE
                 binding.more.text = getString(R.string.retry)
-                if (items.isEmpty()) binding.more.requestFocus()
+                if (cards.itemCount == 0) binding.more.requestFocus()
                 return@launch
             }
             // Advance by the server page size even when duplicate IDs are omitted from the grid.
@@ -108,8 +132,19 @@ class SearchResultsActivity : ThemedActivity() {
             val firstNewPosition = items.size
             items.addAll(page.items.filter { knownIds.add(it.id) })
             hasMore = page.items.isNotEmpty() && page.hasMore
+            // Restore the full previously loaded range, including pages beyond the focused item.
+            if (offset < restoreOffset && hasMore) {
+                loadPage()
+                return@launch
+            }
+            val restoring = restoreOffset > 0
+            if (restoring) {
+                items.indexOfFirst { it.id == restoreId }.takeIf { it >= 0 }?.let { focusedPosition = it }
+                restoreOffset = 0
+                restoreId = null
+            }
             cards.submit(items)
-            renderPage(firstNewPosition)
+            renderPage(if (restoring) 0 else firstNewPosition)
         }
     }
 
@@ -153,6 +188,8 @@ class SearchResultsActivity : ThemedActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt(STATE_POSITION, focusedPosition)
+        outState.putInt(STATE_OFFSET, maxOf(restoreOffset, offset))
+        outState.putString(STATE_ITEM, restoreId ?: items.getOrNull(focusedPosition)?.id)
         super.onSaveInstanceState(outState)
     }
 
@@ -162,6 +199,8 @@ class SearchResultsActivity : ThemedActivity() {
         private const val EXTRA_TYPE = "type"
         private const val EXTRA_LIBRARY = "library"
         private const val EXTRA_TITLE = "title"
+        private const val STATE_OFFSET = "loaded_offset"
+        private const val STATE_ITEM = "focused_item"
         private const val STATE_POSITION = "focused_position"
 
         fun intent(context: Context, query: String, scope: SearchScope, title: String): Intent =

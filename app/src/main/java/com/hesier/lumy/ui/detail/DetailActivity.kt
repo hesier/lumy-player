@@ -21,6 +21,7 @@ import com.hesier.lumy.core.MediaServer
 import com.hesier.lumy.core.MediaType
 import com.hesier.lumy.core.MediaVersion
 import com.hesier.lumy.LumyApp
+import com.hesier.lumy.MediaSourceSession
 import com.hesier.lumy.R
 import com.hesier.lumy.databinding.ActivityDetailBinding
 import com.hesier.lumy.ui.Navigator
@@ -58,6 +59,7 @@ import kotlinx.coroutines.launch
 class DetailActivity : ThemedActivity() {
 
     private lateinit var binding: ActivityDetailBinding
+    private lateinit var source: MediaSourceSession
     private lateinit var server: MediaServer
 
     /** 电影，或剧本身（剧页面） */
@@ -190,7 +192,9 @@ class DetailActivity : ThemedActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getStringExtra(EXTRA_ID) != this.intent.getStringExtra(EXTRA_ID)) {
+        if (intent.getStringExtra(EXTRA_ID) != this.intent.getStringExtra(EXTRA_ID) ||
+            !source.matches(intent)
+        ) {
             startActivity(Intent(intent).setFlags(intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP.inv()))
             return
         }
@@ -200,8 +204,9 @@ class DetailActivity : ThemedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (com.hesier.lumy.ui.login.PlexHomeNavigation.gate(this)) return
-        server = LumyApp.instance.currentServer() ?: return finish()
+        if (!MediaSourceSession.isExplicit(intent) && com.hesier.lumy.ui.login.PlexHomeNavigation.gate(this)) return
+        source = MediaSourceSession.resolve(this) ?: return finish()
+        server = source.server
         binding = ActivityDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.posterFrame.clipToRoundedBackground()
@@ -222,6 +227,7 @@ class DetailActivity : ThemedActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!::source.isInitialized || !source.isValid()) return finish()
         if (firstLoad) open(intent.getStringExtra(EXTRA_ID)!!) else refresh()
     }
 
@@ -233,14 +239,13 @@ class DetailActivity : ThemedActivity() {
         loadingPlayTarget = true
         binding.state.showLoading()
         openJob = lifecycleScope.launch {
-            val app = LumyApp.instance
-            val entry = attempt { app.withReconnect { it.detail(id) } }.getOrElse {
+            val entry = attempt { source.withReconnect { it.detail(id) } }.getOrElse {
                 loadingPlayTarget = false
                 pendingPlay = false
                 binding.state.showMessage(getString(R.string.load_failed, it.readableMessage()), getString(R.string.retry)) { open(id) }
                 return@launch
             }
-            app.currentServer()?.let { server = it }
+            server = source.server
             val item = entry.item
             val showId = when (item.type) {
                 MediaType.EPISODE -> item.grandparentId
@@ -482,7 +487,7 @@ class DetailActivity : ThemedActivity() {
 
     private fun startPlayer(id: String, version: Int, startMs: Long) {
         focusPlayOnReturn = true
-        playerLauncher.launch(PlayerActivity.intent(this, id, version, startMs))
+        playerLauncher.launch(source.attach(PlayerActivity.intent(this, id, version, startMs)))
     }
 
     // ---- 分季标签 ----
@@ -558,7 +563,7 @@ class DetailActivity : ThemedActivity() {
                 holder.view.setOnKeyListener(null)
                 holder.view.setOnClickListener {
                     val show = main?.item ?: return@setOnClickListener
-                    seasonPicker.launch(ItemListActivity.pickSeason(this@DetailActivity, show.id, show.title, currentSeasonId))
+                    seasonPicker.launch(source.attach(ItemListActivity.pickSeason(this@DetailActivity, show.id, show.title, currentSeasonId)))
                 }
                 return
             }
@@ -676,7 +681,7 @@ class DetailActivity : ThemedActivity() {
         if (settings.detailShowCast && d.people.isNotEmpty()) {
             binding.castTitle.visibility = View.VISIBLE
             binding.cast.visibility = View.VISIBLE
-            binding.cast.adapter = CardAdapter(server, HubStyle.PERSON, onFocused = {}, onClick = { Navigator.open(this, it, d.libraryId) })
+            binding.cast.adapter = CardAdapter(server, HubStyle.PERSON, onFocused = {}, onClick = { Navigator.openWithSource(this, it, server, d.libraryId) })
                 .also { it.submit(d.people.take(MAX_PEOPLE)) }
         }
         // 关闭时连请求都不发
@@ -686,7 +691,7 @@ class DetailActivity : ThemedActivity() {
             if (similar.isEmpty()) return@launch
             binding.similarTitle.visibility = View.VISIBLE
             binding.similar.visibility = View.VISIBLE
-            binding.similar.adapter = CardAdapter(server, HubStyle.POSTER, onFocused = {}, onClick = { Navigator.open(this@DetailActivity, it) }, onLongClick = ::showCardMenu)
+            binding.similar.adapter = CardAdapter(server, HubStyle.POSTER, onFocused = {}, onClick = { Navigator.openWithSource(this@DetailActivity, it, server) }, onLongClick = ::showCardMenu)
                 .also { it.submit(similar) }
         }
     }

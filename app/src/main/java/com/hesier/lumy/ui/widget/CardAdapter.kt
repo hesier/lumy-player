@@ -27,7 +27,7 @@ import coil.load
  * 绑定到占位时通过 [onMissing] 通知外部去加载那一页，便于快速跳转到任意位置。
  */
 class CardAdapter(
-    private val server: MediaServer,
+    private var server: MediaServer,
     private val style: HubStyle,
     private val onFocused: (MediaItem) -> Unit,
     private val onClick: (MediaItem) -> Unit = {},
@@ -65,6 +65,12 @@ class CardAdapter(
             val child = rv.getChildAt(i)
             child.isSelected = isSelected(rv.getChildAdapterPosition(child))
         }
+    }
+
+    internal fun updateServer(next: MediaServer) {
+        if (server === next) return
+        server = next
+        if (items.isNotEmpty()) notifyItemRangeChanged(0, items.size)
     }
 
     fun indexOf(id: String): Int = items.indexOfFirst { it?.id == id }
@@ -219,6 +225,7 @@ class CardAdapter(
             val ref = if (style == HubStyle.LANDSCAPE) item.thumb ?: item.backdrop ?: item.poster else item.poster
             val lp = frame.layoutParams
             if (ref != null) {
+                val server = owner.server
                 image.load(server.imageUrl(ref, lp.width, lp.height)) {
                     serverArtwork(server)
                     size(lp.width, lp.height)

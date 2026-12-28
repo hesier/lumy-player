@@ -249,9 +249,9 @@ internal class PlayerControllersTest(
                 }
             } as MediaServer
             val base = field("detail") as MediaDetail
-            episodes.bind(stalled, detail(base, first.id), null)
+            episodes.bind(stalled, detail(base, first.id), null, -1)
             check(pending.size == 2)
-            episodes.bind(server, detail(base, second.id), null)
+            episodes.bind(server, detail(base, second.id), null, -1)
             pending[0].resume(listOf(first))
             pending[1].resume(first)
         }

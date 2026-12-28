@@ -202,12 +202,19 @@ class Settings(context: Context) {
     fun resetHomeRows(serverId: String) =
         prefs.edit().remove("hidden_home_rows:$serverId").remove("home_row_order:$serverId").apply()
 
+    internal fun searchesAllServers(entryId: String, accountSet: String): Boolean =
+        prefs.getString("search_all:$entryId", null) == accountSet
+
+    internal fun setSearchScope(entryId: String, accountSet: String?) {
+        prefs.edit().putString("search_all:$entryId", accountSet).apply()
+    }
+
     /** 删除服务器时一起清掉 */
     fun forgetServer(serverId: String) =
         prefs.edit().remove("hidden_sidebar:$serverId").remove("sidebar_order:$serverId")
             .remove("allow_transcode:$serverId").remove("bandwidth_mbps:$serverId")
             .remove("hidden_home_rows:$serverId").remove("home_row_order:$serverId")
-            .remove("default_quality:$serverId")
+            .remove("default_quality:$serverId").remove("search_all:$serverId")
             .remove("network_proxy:$serverId").apply()
 
     /** 旧版本只有一台服务器，侧边栏设置没有按服务器区分，归到升级后的那台 */

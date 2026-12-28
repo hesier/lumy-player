@@ -26,6 +26,9 @@ internal object WatchNextAccess {
         if (!WatchNextManager.isEnabled() || WatchNextSupport.isUnavailable(LumyApp.instance)) return null
         val revision = generation.get()
         val entry = LumyApp.instance.currentEntry ?: return null
+        // Two saved entries may share identical remote credentials.
+        val sourceId = LumyApp.instance.artworkServerId(server)
+        if (sourceId != null && sourceId != entry.id) return null
         if (entry.session != server.session) return null
         return WatchNextSession(entry.id, revision, sequence.incrementAndGet())
     }

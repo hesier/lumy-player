@@ -85,6 +85,7 @@ class HomeActivity : ThemedActivity(), HomeHost {
     private var sidebarAnimator: ValueAnimator? = null
     private var backdropJob: Job? = null
     private var backdropRef: String? = null
+    private var backdropSource: MediaServer? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 清单里是固定深色的启动主题，窗口创建前换回按设置取色的主题
@@ -455,9 +456,12 @@ class HomeActivity : ThemedActivity(), HomeHost {
 
     // ---- HomeHost ----
 
-    override fun showBackdrop(item: MediaItem?) {
+    override fun showBackdrop(item: MediaItem?) = showSourceBackdrop(server, item)
+
+    internal fun showSourceBackdrop(server: MediaServer, item: MediaItem?) {
         val ref = item?.backdrop
-        if (ref == backdropRef) return
+        if (ref == backdropRef && backdropSource === server) return
+        backdropSource = server
         backdropRef = ref
         backdropJob?.cancel()
         // 焦点快速移动时不要每一格都去加载大图
@@ -487,7 +491,12 @@ class HomeActivity : ThemedActivity(), HomeHost {
             val app = LumyApp.instance
             if (server.isReachable()) {
                 // 能用也再挑一次：在外面连过公网、回家后应切到局域网。不刷新页面，之后的请求和播放走新地址
-                if (app.refreshBestConnection()) app.currentServer()?.let { server = it }
+                if (app.refreshBestConnection()) app.currentServer()?.let { current ->
+                    server = current
+                    serversSnapshot = serversSnapshot.map { saved ->
+                        if (saved.id == entryId) saved.copy(session = current.session) else saved
+                    }
+                }
                 return@launch
             }
             Toast.makeText(this@HomeActivity, R.string.reconnecting, Toast.LENGTH_SHORT).show()

@@ -36,6 +36,18 @@
                 android:textSize="17sp" />
 
             <TextView
+                android:id="@+id/searchScopeButton"
+                style="@style/Button.Lumy"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_marginStart="10dp"
+                android:nextFocusLeft="@id/query"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/search_current_server"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/phoneSearch"
                 style="@style/Button.Lumy"
                 android:layout_width="wrap_content"
@@ -44,6 +56,22 @@
                 android:nextFocusLeft="@id/query"
                 android:text="@string/phone_input_title" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/searchStatus"
+            style="@style/Button.Lumy"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="24dp"
+            android:layout_marginEnd="24dp"
+            android:layout_marginBottom="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:nextFocusUp="@id/searchScopeButton"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:textSize="14sp"
+            android:visibility="gone" />
 
         <FrameLayout
             android:layout_width="match_parent"

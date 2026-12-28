@@ -4,6 +4,10 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release has a `## <versionName> - <date>` section here and in the Chinese changelog. The release workflow uses both sections as the GitHub release notes, so add them before tagging. Changes that are not released yet go under `## Unreleased`; rename it to the new version when you bump `versionName`.
 
+## Unreleased
+
+- Search across saved servers, retry individual sources and play results without changing the active server.
+
 ## 0.6.11 - 2026-12-28
 
 ### In-app updates

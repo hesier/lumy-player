@@ -30,10 +30,27 @@ class OptionsPanel(
 ) : Dialog(context, R.style.Theme_Lumy_Panel) {
 
     private val options = options.toMutableList()
+    private val adapter = Adapter()
+
+    internal fun updateDetails(details: List<String>) {
+        require(details.size == options.size)
+        details.forEachIndexed { index, detail ->
+            if (options[index].detail != detail) {
+                options[index] = options[index].copy(detail = detail)
+                adapter.notifyItemChanged(index, detail)
+            }
+        }
+    }
+
     private var headerLabel: String? = null
     private var onHeaderClick: (() -> Unit)? = null
     private var focusHeader = false
     private var initialFocus: Int? = null
+    private var multilineDetailIndex: Int? = null
+
+    internal fun withMultilineDetail(index: Int) = apply {
+        multilineDetailIndex = index
+    }
 
     fun withHeaderAction(label: String, focused: Boolean = false, onClick: () -> Unit) = apply {
         headerLabel = label
@@ -68,7 +85,7 @@ class OptionsPanel(
             }
         }
         b.list.layoutManager = LinearLayoutManager(context)
-        b.list.adapter = Adapter()
+        b.list.adapter = adapter
         val initial = initialFocus?.takeIf { it in options.indices }
             ?: options.indexOfFirst { it.selected }.coerceAtLeast(0)
         b.list.scrollToPosition(initial)
@@ -87,6 +104,7 @@ class OptionsPanel(
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val o = options[position]
             holder.b.label.text = o.label
+            holder.b.detail.maxLines = if (position == multilineDetailIndex) Int.MAX_VALUE else 1
             holder.b.detail.text = o.detail
             holder.b.detail.visibility = if (o.detail.isNullOrEmpty()) View.GONE else View.VISIBLE
             holder.b.icon.setImageResource(o.icon ?: 0)
@@ -94,6 +112,7 @@ class OptionsPanel(
             holder.b.check.visibility = if (o.selected) View.VISIBLE else View.INVISIBLE
             holder.b.root.setOnClickListener {
                 val i = holder.bindingAdapterPosition
+                if (i == RecyclerView.NO_POSITION) return@setOnClickListener
                 if (multi) {
                     options[i] = options[i].copy(selected = !options[i].selected)
                     notifyItemChanged(i)

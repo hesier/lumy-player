@@ -10,6 +10,7 @@ import com.hesier.lumy.core.MediaItem
 import com.hesier.lumy.core.MediaServer
 import com.hesier.lumy.core.MediaType
 import com.hesier.lumy.R
+import com.hesier.lumy.withSource
 import com.hesier.lumy.ui.cardTitle
 import com.hesier.lumy.ui.detail.DetailActivity
 import com.hesier.lumy.tv.WatchNextManager
@@ -35,7 +36,7 @@ object ItemMenu {
 
     private fun showActions(activity: FragmentActivity, server: MediaServer, item: MediaItem, onChanged: (MediaItem) -> Unit) {
         val actions = buildList<Pair<String, () -> Unit>> {
-            add(activity.getString(R.string.open_detail) to { activity.startActivity(DetailActivity.intent(activity, item.id)) })
+            add(activity.getString(R.string.open_detail) to { activity.startActivity(DetailActivity.intent(activity, item.id).withSource(server)) })
             val markLabel = if (item.watched) R.string.mark_unwatched else R.string.mark_watched
             add(activity.getString(markLabel) to { toggleWatched(activity, server, item, onChanged) })
             if (server.supportsFavorites && item.canFavorite) {
@@ -44,7 +45,7 @@ object ItemMenu {
             }
             if (item.type == MediaType.EPISODE && item.grandparentId != null) {
                 add(activity.getString(R.string.go_to_show) to {
-                    activity.startActivity(DetailActivity.intent(activity, item.grandparentId!!, seasonId = item.parentId))
+                    activity.startActivity(DetailActivity.intent(activity, item.grandparentId!!, seasonId = item.parentId).withSource(server))
                 })
             }
         }

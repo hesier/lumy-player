@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 internal class PlaybackSelection(
     val settings: Settings,
     val device: DeviceProfile,
+    private val serverId: String = LumyApp.instance.currentEntry?.id.orEmpty(),
     private val server: () -> MediaServer,
 ) {
     val planner = PlaybackPlanner(device)
@@ -31,7 +32,6 @@ internal class PlaybackSelection(
     var videoDecodeFailed = false
     var fallbackReason: PlaybackIssue? = null
     private var showId: String? = null
-    private val serverId get() = LumyApp.instance.currentEntry?.id.orEmpty()
     private val preferences get() = TrackPreferences(settings, LumyApp.instance.trackMemory, serverId)
     val policy get() = PlanPolicy(
         settings.allowTranscode(serverId), settings.allowSubtitleBurn, settings.displaySupportsHdr,
@@ -91,6 +91,7 @@ internal class PlaybackSelection(
         val current = version
         val audioId = audio?.id
         val subtitleId = subtitle?.id
-        LumyApp.instance.appScope.launch { attempt { server().saveStreamSelection(current, audioId, subtitleId) } }
+        val target = server()
+        LumyApp.instance.appScope.launch { attempt { target.saveStreamSelection(current, audioId, subtitleId) } }
     }
 }

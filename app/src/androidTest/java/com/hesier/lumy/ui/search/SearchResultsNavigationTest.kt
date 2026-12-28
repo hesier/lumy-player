@@ -9,6 +9,8 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.hesier.lumy.LumyApp
 import com.hesier.lumy.R
@@ -34,6 +36,8 @@ class SearchResultsNavigationTest(private val instrumentation: Instrumentation) 
     fun runAll(): String {
         val app = LumyApp.instance
         val field = LumyApp::class.java.getDeclaredField("server").apply { isAccessible = true }
+        val cachedId = LumyApp::class.java.getDeclaredField("cachedServerId").apply { isAccessible = true }
+        val oldCached = cachedId.get(app)
         val original = field.get(app)
         val oldId = app.store.currentId
         val oldWatch = app.settings.watchNextEnabled
@@ -44,6 +48,7 @@ class SearchResultsNavigationTest(private val instrumentation: Instrumentation) 
                 app.settings.watchNextEnabled = false
                 app.store.add(entry)
                 app.store.currentId = entry.id
+                cachedId.set(app, entry.id)
                 field.set(app, server)
             }
             instrumentation.setInTouchMode(false)
@@ -60,6 +65,7 @@ class SearchResultsNavigationTest(private val instrumentation: Instrumentation) 
                 if (::home.isInitialized) home.finishAndRemoveTask()
                 app.store.remove(entry.id)
                 app.store.currentId = oldId
+                cachedId.set(app, oldCached)
                 field.set(app, original)
                 app.settings.watchNextEnabled = oldWatch
             }
@@ -79,8 +85,10 @@ class SearchResultsNavigationTest(private val instrumentation: Instrumentation) 
         await("cleared search") { home.findViewById<RecyclerView>(R.id.rows).adapter == null }
         main { query.setText("new") }
         await("preview ready") { previewTitle() == "new 0" }
-        // Dismiss the IME before exercising the remote-only result path.
-        key(KeyEvent.KEYCODE_BACK)
+        // Back moves to the sidebar when the TV has no visible soft keyboard.
+        if (main { ViewCompat.getRootWindowInsets(query)?.isVisible(WindowInsetsCompat.Type.ime()) == true }) {
+            key(KeyEvent.KEYCODE_BACK)
+        }
     }
 
     private fun checkPreviewNavigation() {
@@ -138,7 +146,8 @@ class SearchResultsNavigationTest(private val instrumentation: Instrumentation) 
         val more = main { results!!.findViewById<TextView>(R.id.more) }
         main { check(more.hasFocus()) { "Down cannot reach load more" } }
         loadRemainingPages(grid, more)
-        checkDetailReturn(grid)
+        val restored = recreateResults()
+        checkDetailReturn(restored)
         key(KeyEvent.KEYCODE_BACK)
         await("preview return focus") { home.hasWindowFocus() && all.hasFocus() }
         main {
@@ -149,6 +158,21 @@ class SearchResultsNavigationTest(private val instrumentation: Instrumentation) 
         key(KeyEvent.KEYCODE_DPAD_RIGHT)
         main { check(all.hasFocus()) }
         moveToPreviewCard(KeyEvent.KEYCODE_DPAD_DOWN, 0, 19)
+    }
+
+    private fun recreateResults(): RecyclerView {
+        val monitor = instrumentation.addMonitor(SearchResultsActivity::class.java.name, null, false)
+        main { results!!.recreate() }
+        val restored = instrumentation.waitForMonitorWithTimeout(monitor, 5000) as SearchResultsActivity
+        instrumentation.removeMonitor(monitor)
+        check(restored !== results)
+        results = restored
+        val grid = main { restored.findViewById<RecyclerView>(R.id.grid) }
+        await("restore third page and last card") {
+            grid.adapter?.itemCount == 135 && grid.findViewHolderForAdapterPosition(134)?.itemView?.hasFocus() == true
+        }
+        main { check(offsets.takeLast(3) == listOf(0, 60, 120)) }
+        return grid
     }
 
     private fun loadRemainingPages(grid: RecyclerView, more: TextView) {
@@ -188,6 +212,7 @@ class SearchResultsNavigationTest(private val instrumentation: Instrumentation) 
         val session = ServerSession(ServerKind.PLEX, "search-fixture", "Fixture", "http://127.0.0.1", "")
         return Proxy.newProxyInstance(MediaServer::class.java.classLoader, arrayOf(MediaServer::class.java)) { _, method, args ->
             when (method.name) {
+                "hashCode" -> System.identityHashCode(session)
                 "getSession" -> session
                 "getSupportsFavorites", "getEmbedsSubtitles" -> false
                 "isReachable" -> true

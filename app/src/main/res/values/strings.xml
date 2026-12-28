@@ -199,6 +199,21 @@
     <string name="subtitle_size_large">Large</string>
     <string name="subtitle_size_xlarge">Extra large</string>
 
+    <string name="search_current_server">Current server</string>
+    <string name="search_all_servers">All servers</string>
+    <string name="search_scope_title">Search scope</string>
+    <string name="search_scope_notice">Choosing “All servers” sends search terms to the accounts below. Locked accounts are skipped.</string>
+    <string name="search_status">%1$d/%2$d complete · Details</string>
+    <string name="search_status_error">%1$d/%2$d complete · %3$d unavailable · Details</string>
+    <string name="search_sources">Search by server</string>
+    <string name="search_pending">Searching…</string>
+    <string name="search_timeout">Timed out · Retry</string>
+    <string name="search_failed_retry">Search failed · Retry</string>
+    <string name="search_session_expired">Sign in to this server again</string>
+    <string name="search_locked">Unlock this account on its server first</string>
+    <string name="search_has_results">Results available</string>
+    <string name="search_no_matches">No matches</string>
+    <string name="search_unavailable">Some servers are unavailable. Open details to check or retry.</string>
     <string name="search_hint">Search movies and shows</string>
     <string name="phone_search_hint">Enter a title to search on your TV. Use a trusted LAN.</string>
     <string name="phone_search_sent">Search sent. Check the results on your TV.</string>

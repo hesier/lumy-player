@@ -22,6 +22,7 @@ A remote-friendly media client for Android TV, Android boxes and projectors, wit
   - Add multiple servers (even the same server more than once), switch between them at the top of the sidebar, and rename or remove them in Settings
 - **Browsing**: home hubs (Continue Watching, Recently Added, …), library grids with filters, sorting and an A–Z index, search, collections, playlists, cast filmographies and "More Like This"
   - In Settings › Interface › Home layout, show, hide, reorder or reset rows for the current server. New rows follow your custom order. Hiding Continue Watching leaves Android TV Watch Next unchanged.
+  - With multiple saved servers, choose **All servers** beside the search field to send the query to each available account. Locked Plex Home accounts are skipped. Browse results by source or retry one server. Details, playback and progress use the selected result’s account while the sidebar stays on the original server.
   - Choose **Enter with phone** beside the search box and scan the QR code on the same LAN. Sending a title focuses the first result without starting playback.
   - Up and Down restore the last selected card in each search row. Press Right on a row's last preview card to reach View all, which supports pagination, retry, and focus restoration on return. Plex expands its search until the server confirms completeness; unsupported or capped responses show an error instead of incomplete results.
 - **Details**: movies, shows, seasons and episodes, version selection, mark as watched / unwatched
