@@ -139,7 +139,10 @@ class SearchFragment : Fragment(), ItemChangeListener {
         super.onDestroyView()
     }
 
-    override fun onItemChanged(item: MediaItem) = schedule(binding.query.text.toString(), 0)
+    override fun onItemChanged(item: MediaItem) {
+        if (coordinator != null) return
+        schedule(binding.query.text.toString(), 0)
+    }
 
     internal fun moveResultFocus(focused: View, direction: Int, onMoved: () -> Unit): Boolean {
         val current = _binding ?: return false
@@ -158,7 +161,10 @@ class SearchFragment : Fragment(), ItemChangeListener {
         if (position == RecyclerView.NO_POSITION) return false
         val onViewAll = row.isViewAllFocused()
         val moved = when (direction) {
-            View.FOCUS_UP -> if (position == 0) current.query.requestFocus(direction) else {
+            View.FOCUS_UP -> if (position == 0) {
+                val target = current.searchStatus.takeIf { it.isShown } ?: current.query
+                target.requestFocus(direction)
+            } else {
                 focusResultRow(position - 1, direction, onMoved)
                 return true
             }

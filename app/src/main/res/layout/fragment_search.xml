@@ -67,7 +67,7 @@
             android:layout_marginBottom="8dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:nextFocusUp="@id/searchScopeButton"
+            android:nextFocusUp="@id/query"
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
             android:textSize="14sp"

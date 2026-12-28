@@ -109,9 +109,13 @@ class OptionsPanel(
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val o = options[position]
+            val selectable = canPick(position)
+            val contentAlpha = if (selectable) 1f else DISABLED_ALPHA
             holder.b.label.text = o.label
+            holder.b.label.alpha = contentAlpha
             holder.b.detail.maxLines = if (position == multilineDetailIndex) Int.MAX_VALUE else 1
             holder.b.detail.text = o.detail
+            holder.b.detail.alpha = contentAlpha
             holder.b.detail.visibility = if (o.detail.isNullOrEmpty()) View.GONE else View.VISIBLE
             holder.b.icon.setImageResource(o.icon ?: 0)
             holder.b.icon.visibility = if (o.icon != null) View.VISIBLE else View.GONE
@@ -134,5 +138,6 @@ class OptionsPanel(
 
     private companion object {
         const val PANEL_WIDTH_DP = 420
+        const val DISABLED_ALPHA = 0.55f
     }
 }

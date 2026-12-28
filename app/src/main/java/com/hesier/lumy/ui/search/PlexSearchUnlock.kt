@@ -38,6 +38,7 @@ internal class PlexSearchUnlock(private val context: Context, private val scope:
             val user = users.firstOrNull { it.id == home.userId }
                 ?: return@launch message(R.string.plex_home_auth_error)
             fun submit(pin: String?) {
+                task?.cancel()
                 task = scope.launch {
                     // Home verification does not replace the saved media server credentials.
                     val result = attempt { account.switchHomeUser(home.accountToken, user.id, pin) }

@@ -52,6 +52,11 @@ internal class MediaSourceSession private constructor(
         return true
     }
 
+    /** Refresh the cached connection when the saved session changes in the store. */
+    fun sync() {
+        isValid()
+    }
+
     private fun replaceConnection(next: MediaServer) {
         if (next === server) return
         if (explicit) sourceStamps[next] = stamp
@@ -99,9 +104,9 @@ internal class MediaSourceSession private constructor(
         val token = entry.accountToken ?: return false
         if (entry.kind != ServerKind.PLEX || !isValid()) return false
         val network = app.serverNetwork(entry.id)
-        val resource = (network?.plexAccount ?: app.plexAccount).servers(token)
-            .firstOrNull { it.clientIdentifier == entry.session.serverId } ?: return false
-        val fresh = (network?.plexResolver ?: app.plexResolver).resolve(resource) ?: return false
+        val resource = runCatching { (network?.plexAccount ?: app.plexAccount).servers(token) }.getOrNull()
+            ?.firstOrNull { it.clientIdentifier == entry.session.serverId } ?: return false
+        val fresh = runCatching { (network?.plexResolver ?: app.plexResolver).resolve(resource) }.getOrNull() ?: return false
         if (!isValid()) return false
         // Keep the new address within this source, without invalidating the home snapshot.
         replaceConnection(app.createServer(entry.copy(session = fresh)))

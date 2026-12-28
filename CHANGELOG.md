@@ -6,7 +6,14 @@ Each release has a `## <versionName> - <date>` section here and in the Chinese c
 
 ## Unreleased
 
+### Search
+
 - Search across saved servers, retry individual sources and play results without changing the active server.
+- Unlock locked Plex Home members directly from the search status panel and jump straight to a server's results.
+
+### Emby
+
+- Fixed next-episode autoplay and special episode ordering on Emby servers, falling back to season lists when next-episode lookups fail or return inconsistent results.
 
 ## 0.6.11 - 2026-12-28
 

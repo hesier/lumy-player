@@ -234,6 +234,10 @@ internal class FusionSearchTest(private val test: Instrumentation) {
         key(KeyEvent.KEYCODE_DPAD_CENTER)
         jump()
         await("jump resets column") { card(0)?.parentCardFocused() == true }
+        key(KeyEvent.KEYCODE_DPAD_UP)
+        await("top row up focuses status") { status.isFocused }
+        key(KeyEvent.KEYCODE_DPAD_UP)
+        await("status up focuses query") { home.findViewById<View>(R.id.query).isFocused }
         check(store.currentId == "alpha" && count == fixture.paths.count { "SearchTerm=emptyFirst" in it })
     }
 

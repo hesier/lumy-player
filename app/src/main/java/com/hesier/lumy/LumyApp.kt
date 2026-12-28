@@ -82,7 +82,7 @@ class LumyApp : Application(), ImageLoaderFactory {
     private var cachedServerId: String? = null
     @Volatile internal var serverProxyDraft: ServerProxyDraft? = null
     private val artworkScopes = Collections.synchronizedMap(WeakHashMap<MediaServer, String>())
-    internal val sourceSessions = mutableMapOf<String, MediaSourceSession>()
+    internal val sourceSessions: MutableMap<String, MediaSourceSession> = Collections.synchronizedMap(mutableMapOf())
     private val serverNetworks = mutableMapOf<String, ServerNetwork>()
     private lateinit var baseHttp: OkHttpClient
 
@@ -211,7 +211,7 @@ class LumyApp : Application(), ImageLoaderFactory {
 
     private val unlockedPlexHomes = mutableSetOf<String>()
     private var requireHomeSelection = false
-    private val unlockedSearchMembers = mutableMapOf<String, String>()
+    private val unlockedSearchMembers: MutableMap<String, String> = Collections.synchronizedMap(mutableMapOf())
 
     // Switching the sidebar requires a fresh Home selection, but does not revoke search consent.
     internal fun needsSearchUnlock(entry: SavedServer): Boolean {
@@ -348,7 +348,7 @@ class LumyApp : Application(), ImageLoaderFactory {
         val fresh = runCatching { (network?.plexResolver ?: plexResolver).resolve(resource) }.getOrNull() ?: return false
         if (store.current != entry) return false
         store.update(entry.copy(session = fresh))
-        sourceSessions[entry.id]?.isValid()
+        sourceSessions[entry.id]?.sync()
         server = null
         true
     }
@@ -372,7 +372,7 @@ class LumyApp : Application(), ImageLoaderFactory {
         DebugLog.i("LumyConn", "switch ${session.baseUrl} -> ${best.baseUrl}")
         if (store.current != entry) return false
         store.update(entry.copy(session = best))
-        sourceSessions[entry.id]?.isValid()
+        sourceSessions[entry.id]?.sync()
         server = null
         true
     }
