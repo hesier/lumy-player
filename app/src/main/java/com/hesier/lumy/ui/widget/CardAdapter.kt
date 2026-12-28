@@ -82,7 +82,9 @@ class CardAdapter(
             override fun getOldListSize() = oldItems.size
             override fun getNewListSize() = list.size
             override fun areItemsTheSame(oldPosition: Int, newPosition: Int) =
-                oldItems[oldPosition]?.id == list[newPosition].id
+                // Keep cast slots fixed when the same actor has a different billing order in another episode.
+                if (style == HubStyle.PERSON) oldPosition == newPosition
+                else oldItems[oldPosition]?.id == list[newPosition].id
             override fun areContentsTheSame(oldPosition: Int, newPosition: Int) =
                 oldItems[oldPosition] == list[newPosition]
         })

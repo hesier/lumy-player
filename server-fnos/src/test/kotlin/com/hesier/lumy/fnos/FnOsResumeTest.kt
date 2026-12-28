@@ -122,6 +122,7 @@ internal class FnOsTestDispatcher : QueueDispatcher() {
     val requests = CopyOnWriteArrayList<RecordedRequest>()
     @Volatile var resume = "[]"
     @Volatile var items = """{"list":[],"total":0}"""
+    @Volatile var people: String? = null
     @Volatile var info = "{}"
     @Volatile var search = "[]"
     @Volatile var tags = """{"genres":[]}"""
@@ -151,6 +152,7 @@ internal class FnOsTestDispatcher : QueueDispatcher() {
             "/v/api/v1/search/list" -> data(search)
             "/v/api/v1/tag/list" -> data(tags)
             "/v/api/v1/tag/genres" -> data(genres)
+            "/v/api/v1/person/list/source-a" -> people?.let(::data) ?: MockResponse().setResponseCode(404)
             "/v/api/v1/play/info" -> data(info)
             "/v/api/v1/stream" -> {
                 val fileId = kotlinx.serialization.json.Json.parseToJsonElement(request.body.clone().readUtf8())

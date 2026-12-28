@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import com.hesier.lumy.ui.ThemedActivity
+import androidx.core.view.doOnNextLayout
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.hesier.lumy.core.HubStyle
@@ -219,6 +220,8 @@ class DetailActivity : ThemedActivity() {
         }
         binding.episodes.layoutManager = StartAlignedLayoutManager(this, RecyclerView.HORIZONTAL, stayAtStart = true)
         binding.cast.layoutManager = StartAlignedLayoutManager(this, RecyclerView.HORIZONTAL, stayAtStart = true)
+        // Avoid showing the previous episode’s cast during RecyclerView change animations.
+        binding.cast.itemAnimator = null
         binding.similar.layoutManager = StartAlignedLayoutManager(this, RecyclerView.HORIZONTAL, stayAtStart = true)
         // 进入分季行落到当前季，进入剧集行落到选中的那集
         binding.seasons.preferredPosition = { seasons.indexOfFirst { it.id == currentSeasonId } }
@@ -266,7 +269,7 @@ class DetailActivity : ThemedActivity() {
             renderStatic(main!!)
             renderHeader()
             binding.actions.getChildAt(0)?.requestFocus()
-            renderExtras(main!!)
+            renderSimilar(main!!)
             if (isSeries) {
                 // 季和剧集还在加载：先放占位卡片，下方不会空着直接露出演员行
                 showEpisodePlaceholders()
@@ -363,11 +366,8 @@ class DetailActivity : ThemedActivity() {
         binding.tagline.visibility = if (tagline.isNullOrBlank()) View.GONE else View.VISIBLE
         binding.summary.text = item.summary
         binding.summary.isFocusable = !item.summary.isNullOrBlank()
-        val credits = d ?: showDetail
-        binding.credits.text = listOfNotNull(
-            credits?.directors?.take(2)?.joinToString("、")?.ifEmpty { null }?.let { getString(R.string.director, it) },
-            credits?.cast?.take(4)?.joinToString("、")?.ifEmpty { null }?.let { getString(R.string.cast, it) },
-        ).joinToString("    ")
+        // Keep the previous credits until the selected episode resolves.
+        if (d != null) renderCredits(d)
 
         val versions = d?.versions.orEmpty()
         versionIndex = versionIndex.coerceIn(0, (versions.size - 1).coerceAtLeast(0))
@@ -655,7 +655,11 @@ class DetailActivity : ThemedActivity() {
         episodeDetailJob?.cancel()
         episodeDetailJob = lifecycleScope.launch {
             delay(EPISODE_DETAIL_DELAY_MS)
-            val loaded = attempt { server.detail(episode.id) }.getOrNull() ?: return@launch
+            val loaded = attempt { server.detail(episode.id) }.getOrNull()
+            if (loaded == null) {
+                if (selectedEpisode?.id == episode.id) main?.let(::renderCredits)
+                return@launch
+            }
             // A favorite write can finish while this detail request is in flight.
             val d = favoriteChanges[episode.id]?.let { loaded.copy(item = loaded.item.copy(favorite = it)) } ?: loaded
             episodeDetails[episode.id] = d
@@ -676,14 +680,45 @@ class DetailActivity : ThemedActivity() {
 
     // ---- 演员、更多类似 ----
 
-    private fun renderExtras(d: MediaDetail) {
-        val settings = LumyApp.instance.settings
-        if (settings.detailShowCast && d.people.isNotEmpty()) {
-            binding.castTitle.visibility = View.VISIBLE
-            binding.cast.visibility = View.VISIBLE
-            binding.cast.adapter = CardAdapter(server, HubStyle.PERSON, onFocused = {}, onClick = { Navigator.openWithSource(this, it, server, d.libraryId) })
-                .also { it.submit(d.people.take(MAX_PEOPLE)) }
+    private val castAdapter by lazy {
+        CardAdapter(server, HubStyle.PERSON, onFocused = {}, onClick = {
+            Navigator.openWithSource(this, it, server, main?.libraryId ?: headerDetail?.libraryId)
+        })
+    }
+
+    private fun renderCredits(detail: MediaDetail) {
+        val directors = detail.directors.ifEmpty { main?.directors.orEmpty() }
+        val cast = detail.cast.ifEmpty { main?.cast.orEmpty() }
+        renderCast(detail.people.ifEmpty { main?.people.orEmpty() })
+        binding.credits.text = listOfNotNull(
+            directors.take(2).joinToString("、").ifEmpty { null }?.let { getString(R.string.director, it) },
+            cast.take(4).joinToString("、").ifEmpty { null }?.let { getString(R.string.cast, it) },
+        ).joinToString("    ")
+    }
+
+    private fun renderCast(people: List<MediaItem>) {
+        val visible = LumyApp.instance.settings.detailShowCast && people.isNotEmpty()
+        if (!visible && binding.cast.hasFocus()) binding.episodes.requestFocus()
+        binding.castTitle.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.cast.visibility = binding.castTitle.visibility
+        if (!visible) return
+        if (binding.cast.adapter == null) binding.cast.adapter = castAdapter
+        val row = binding.cast
+        val focused = row.focusedChild?.let { row.getChildAdapterPosition(it) }
+        castAdapter.submit(people.take(MAX_PEOPLE))
+        // The user may enter the row before the episode request finishes.
+        if (focused != null && row.hasPendingAdapterUpdates()) {
+            row.doOnNextLayout {
+                if (!row.hasFocus()) {
+                    val index = focused.coerceIn(0, castAdapter.itemCount - 1)
+                    row.findViewHolderForAdapterPosition(index)?.itemView?.requestFocus() ?: row.requestFocus()
+                }
+            }
         }
+    }
+
+    private fun renderSimilar(d: MediaDetail) {
+        val settings = LumyApp.instance.settings
         // 关闭时连请求都不发
         if (!settings.detailShowSimilar || (d.item.type != MediaType.MOVIE && d.item.type != MediaType.SHOW)) return
         lifecycleScope.launch {

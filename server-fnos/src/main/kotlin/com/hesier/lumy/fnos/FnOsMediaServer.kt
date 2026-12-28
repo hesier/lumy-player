@@ -199,7 +199,7 @@ class FnOsMediaServer(
         val info = if (item.mediaSources.isNotEmpty()) native.post("play/info", buildJsonObject {
             put("item_guid", canonicalId)
         }).jsonObject else null
-        val detail = normalized.fnOsDetail()
+        val detail = native.withPeople(canonicalId, normalized.fnOsDetail())
         val versions = FnOsVersions(native, ::item, session.deviceId ?: client.info.deviceId).load(normalized, info)
         val duration = versions.firstOrNull()?.part?.durationMs ?: detail.item.durationMs
         return detail.copy(item = normalized.withProgress(progress.resume()).copy(durationMs = duration),

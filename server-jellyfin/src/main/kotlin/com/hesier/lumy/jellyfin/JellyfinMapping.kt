@@ -79,6 +79,7 @@ internal fun BaseItem.toItem(): MediaItem {
 internal fun BaseItem.toDetail(segments: List<MediaSegmentDto>, onDeck: MediaItem?): MediaDetail {
     val item = toItem()
     val runtimeMs = runTimeTicks?.ticksToMs()
+    val actors = people.filter { it.type == "Actor" || it.type == "GuestStar" }.distinctBy { it.id }
     val realChapters = chapters.filter { it.markerType == null || it.markerType == "Chapter" }
     return MediaDetail(
         item = item,
@@ -89,8 +90,8 @@ internal fun BaseItem.toDetail(segments: List<MediaSegmentDto>, onDeck: MediaIte
         rating = communityRating,
         genres = genres,
         directors = people.filter { it.type == "Director" }.map { it.name },
-        cast = people.filter { it.type == "Actor" }.map { it.name },
-        people = people.filter { it.type == "Actor" }.map { p ->
+        cast = actors.map { it.name },
+        people = actors.map { p ->
             MediaItem(
                 id = p.id,
                 type = MediaType.PERSON,

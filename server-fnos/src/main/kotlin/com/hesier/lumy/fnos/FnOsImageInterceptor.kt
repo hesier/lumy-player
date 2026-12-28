@@ -12,10 +12,11 @@ class FnOsImageInterceptor(private val currentServer: () -> MediaServer?) : Inte
         val request = chain.request()
         val current = currentServer()
         val base = current?.session?.baseUrl?.toHttpUrl()
+        val path = request.url.encodedPath
+        val root = base?.encodedPath?.trimEnd('/')
         val ownImage = base != null && request.url.scheme == base.scheme &&
             request.url.host == base.host && request.url.port == base.port &&
-            request.url.encodedPath.startsWith(base.encodedPath.trimEnd('/') + "/Items/") &&
-            request.url.encodedPath.contains("/Images/")
+            ((path.startsWith("$root/Items/") && path.contains("/Images/")) || path.startsWith("$root/v/api/v1/sys/img/"))
         // OkHttp strips Authorization across origins, but does not strip these nonstandard headers.
         val signed = request.newBuilder().removeHeader("X-Emby-Authorization").removeHeader("X-Emby-Token")
             .apply {

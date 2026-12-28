@@ -29,6 +29,18 @@ class EmbyDetailTest {
     private fun request() = web.takeRequest().requestUrl!!
 
     @Test
+    fun episodeIncludesGuestStarsOnceInCreditsAndCards() = runBlocking {
+        respond("""{"Id":"episode","Type":"Episode","People":[
+            {"Id":"a","Name":"Alice","Type":"Actor"},
+            {"Id":"b","Name":"Bob","Type":"GuestStar","Role":"Visitor"},
+            {"Id":"a","Name":"Alice","Type":"GuestStar"}]}""")
+        val detail = server().detail("episode")
+        assertEquals(listOf("Alice", "Bob"), detail.cast)
+        assertEquals(listOf("a", "b"), detail.people.map { it.id })
+        assertEquals("Visitor", detail.people.last().summary)
+    }
+
+    @Test
     fun embyLoadsSeriesAndSeasonsWithoutIdsFilter() = runBlocking {
         val series = """{"Id":"show","Type":"Series"}"""
         respond(series)

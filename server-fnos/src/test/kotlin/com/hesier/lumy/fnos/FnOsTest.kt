@@ -143,6 +143,22 @@ class FnOsTest {
     }
 
     @Test
+    fun `episode loads native credits by canonical id and keeps compatibility director`() = runBlocking {
+        native.people = """{"list":[
+            {"job":"Actor","person_guid":"a","name":"Alice","role":"Lead","profile_path":"/30/08/a.webp"},
+            {"job":"Actor","name":"Missing ID"},{"job":"Writer","name":"Writer"}]}"""
+        enqueue("""{"Id":"file","Type":"Episode","MediaSources":[{"Id":"source-a"}],
+            "People":[{"Id":"d","Name":"Director","Type":"Director"}]}""")
+        val detail = server().detail("file")
+        assertEquals(listOf("Director"), detail.directors)
+        assertEquals(listOf("Alice"), detail.cast)
+        val actor = detail.people.single()
+        assertEquals("a", actor.id)
+        assertEquals("Lead", actor.summary)
+        assertEquals("v/api/v1/sys/img/30/08/a.webp", actor.poster)
+    }
+
+    @Test
     fun `detail uses source duration unique track ids defaults and subtitle ordinal routes`() = runBlocking {
         enqueue(
             """{"Id":"film-a","Name":"Test Film","Type":"Movie","RunTimeTicks":1000000000,
