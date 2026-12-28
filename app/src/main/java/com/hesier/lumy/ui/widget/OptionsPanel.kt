@@ -48,6 +48,12 @@ class OptionsPanel(
     private var initialFocus: Int? = null
     private var multilineDetailIndex: Int? = null
 
+    private var canPick: (Int) -> Boolean = { true }
+
+    internal fun withSelectionFilter(predicate: (Int) -> Boolean) = apply {
+        canPick = predicate
+    }
+
     internal fun withMultilineDetail(index: Int) = apply {
         multilineDetailIndex = index
     }
@@ -112,7 +118,7 @@ class OptionsPanel(
             holder.b.check.visibility = if (o.selected) View.VISIBLE else View.INVISIBLE
             holder.b.root.setOnClickListener {
                 val i = holder.bindingAdapterPosition
-                if (i == RecyclerView.NO_POSITION) return@setOnClickListener
+                if (i == RecyclerView.NO_POSITION || !canPick(i)) return@setOnClickListener
                 if (multi) {
                     options[i] = options[i].copy(selected = !options[i].selected)
                     notifyItemChanged(i)

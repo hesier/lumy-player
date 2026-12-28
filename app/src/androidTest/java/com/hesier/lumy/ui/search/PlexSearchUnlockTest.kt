@@ -95,7 +95,7 @@ internal class PlexSearchUnlockTest(
     }
 
     private fun openPin() {
-        main { controls.showStatus(search) { account } }
+        main { controls.showStatus(search, onJump = { error("Locked source") }) { account } }
         val status = main { controls.field("statusPanel") as Dialog }
         fun focused(index: Int) = status.findViewById<RecyclerView>(R.id.list)
             ?.findViewHolderForAdapterPosition(index)?.itemView?.let { it.hasWindowFocus() && it.hasFocus() } == true

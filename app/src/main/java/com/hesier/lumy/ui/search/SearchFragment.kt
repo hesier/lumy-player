@@ -61,7 +61,7 @@ class SearchFragment : Fragment(), ItemChangeListener {
                 schedule(binding.query.text.toString(), 0)
             }
         }
-        binding.searchStatus.setOnClickListener { coordinator?.let { sources?.showStatus(it) } }
+        binding.searchStatus.setOnClickListener { coordinator?.let { sources?.showStatus(it, ::jumpToSource) } }
         binding.query.enableDpadNavigation { direction ->
             when (direction) {
                 View.FOCUS_DOWN -> {
@@ -272,6 +272,24 @@ class SearchFragment : Fragment(), ItemChangeListener {
         }
         coordinator = search
         search.start()
+    }
+
+    private fun jumpToSource(slot: SearchCoordinator.Slot) {
+        val search = coordinator ?: return
+        val list = binding.rows
+        val before = activity?.currentFocus
+        followFirstResult = false
+        fun stillCurrent() = coordinator === search && activity?.currentFocus === before
+        fun firstRow() = search.slots.takeWhile { it !== slot }.sumOf { it.rows.size }
+        val position = firstRow()
+        (list.layoutManager as StartAlignedLayoutManager).scrollToPositionWithOffset(position, 0)
+        list.doOnNextLayout {
+            if (!stillCurrent() || slot.rows.isEmpty()) return@doOnNextLayout
+            // Other sources may have inserted rows while the panel was closing.
+            if (firstRow() != position) return@doOnNextLayout jumpToSource(slot)
+            val row = list.findViewHolderForAdapterPosition(position) as? HubRowAdapter.Holder
+            row?.focusFirstCard(::stillCurrent)
+        }
     }
 
     private fun followTopRow(search: SearchCoordinator) {

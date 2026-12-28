@@ -5,6 +5,7 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.view.View
+import androidx.core.view.doOnNextLayout
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -131,6 +132,17 @@ class HubRowAdapter(
         internal fun isViewAllFocused() = b.viewAll.hasFocus()
 
         internal fun focusCards(direction: Int) = b.items.requestFocus(direction)
+
+        internal fun focusFirstCard(stillCurrent: () -> Boolean) {
+            val id = boundId
+            val items = b.items
+            (items.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
+            items.doOnNextLayout {
+                if (boundId == id && stillCurrent()) {
+                    items.findViewHolderForAdapterPosition(0)?.itemView?.requestFocusFromTouch()
+                }
+            }
+        }
 
         internal fun focusViewAllAfterLastCard(focused: View): Boolean {
             if (b.viewAll.visibility != View.VISIBLE) return false

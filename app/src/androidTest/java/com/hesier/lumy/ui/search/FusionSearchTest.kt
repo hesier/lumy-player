@@ -58,6 +58,7 @@ internal class FusionSearchTest(private val test: Instrumentation) {
             verifySubmittedFocus()
             verifyDelayedResults()
             verifyStatusPanel()
+            verifySourceJump()
             PlexSearchUnlockTest(test, home, fixture).runAll()
             verifyInvalidation()
             main { verifyPlexRefresh(store) }
@@ -198,8 +199,42 @@ internal class FusionSearchTest(private val test: Instrumentation) {
         fun statusText() = panel.findViewById<RecyclerView>(R.id.list)?.findViewHolderForAdapterPosition(0)
             ?.itemView?.findViewById<TextView>(R.id.detail)?.text
         await("pending status") { statusText() == home.getString(R.string.search_pending) }
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
         await("live status") { panel.isShowing && statusText() == home.getString(R.string.search_has_results) }
-        key(KeyEvent.KEYCODE_BACK)
+        key(KeyEvent.KEYCODE_DPAD_DOWN)
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        await("jump to second source") { !panel.isShowing && card(1)?.parentCardFocused() == true }
+    }
+
+    private fun verifySourceJump() {
+        val status = main { home.findViewById<View>(R.id.searchStatus) }
+        fun open(query: String) {
+            main { home.findViewById<EditText>(R.id.query).setText(query) }
+            await("source ready") { status.isShown && card(0)?.text == "beta" }
+            main { status.requestFocus() }
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+        }
+        fun jump() {
+            key(KeyEvent.KEYCODE_DPAD_DOWN)
+            key(KeyEvent.KEYCODE_DPAD_CENTER)
+        }
+        open("delayedJump")
+        jump()
+        await("early jump") { card(0)?.text == "beta" && card(0)?.parentCardFocused() == true }
+        await("jump survives insertion") { card(1)?.text == "beta" && card(1)?.parentCardFocused() == true }
+        open("emptyFirst")
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        check(main { !home.hasWindowFocus() })
+        jump()
+        await("skip empty source") { card(0)?.parentCardFocused() == true }
+        key(KeyEvent.KEYCODE_DPAD_RIGHT)
+        await("second item") { card(0, 1)?.parentCardFocused() == true }
+        val count = fixture.paths.count { "SearchTerm=emptyFirst" in it }
+        main { status.requestFocus() }
+        key(KeyEvent.KEYCODE_DPAD_CENTER)
+        jump()
+        await("jump resets column") { card(0)?.parentCardFocused() == true }
+        check(store.currentId == "alpha" && count == fixture.paths.count { "SearchTerm=emptyFirst" in it })
     }
 
     private fun verifyInvalidation() = main {
@@ -216,12 +251,11 @@ internal class FusionSearchTest(private val test: Instrumentation) {
         check(store.currentId == "alpha")
     }
 
-    private fun card(row: Int) = home.findViewById<RecyclerView>(R.id.rows)
+    private fun card(row: Int, column: Int = 0) = home.findViewById<RecyclerView>(R.id.rows)
         .findViewHolderForAdapterPosition(row)?.itemView?.findViewById<RecyclerView>(R.id.items)
-        ?.findViewHolderForAdapterPosition(0)?.itemView?.findViewById<TextView>(R.id.title)
+        ?.findViewHolderForAdapterPosition(column)?.itemView?.findViewById<TextView>(R.id.title)
 
-    private fun View.parentCardFocused(): Boolean =
-        (parent as View).hasFocus() || (parent.parent as View).hasFocus()
+    private fun View.parentCardFocused(): Boolean = (parent as View).isFocused
 
     private fun <T : Activity> open(type: Class<T>): T {
         val monitor = test.addMonitor(type.name, null, false)
@@ -299,6 +333,9 @@ internal class SearchEndpoint(test: Instrumentation) {
             "/library/metadata/1" in path -> PLEX_DETAIL.toByteArray()
             "/System/Info" in path -> """{"Id":"shared"}""".toByteArray()
             "/Items/shared-item" in path -> movie.toByteArray()
+            "SearchTerm=emptyFirst" in path && user == "alpha" -> """{"Items":[]}""".toByteArray()
+            "SearchTerm=emptyFirst" in path && "IncludeItemTypes=Movie" in path ->
+                """{"Items":[$movie,{"Id":"other","Type":"Movie","Name":"Other"}],"TotalRecordCount":2}""".toByteArray()
             "IncludeItemTypes=Movie" in path -> """{"Items":[$movie],"TotalRecordCount":1}""".toByteArray()
             else -> """{"Items":[]}""".toByteArray()
         }

@@ -85,15 +85,24 @@ internal class SearchSources(private val binding: FragmentSearchBinding, scope: 
 
     private fun plexAccount(entry: SavedServer) = app.serverNetwork(entry.id)?.plexAccount ?: app.plexAccount
 
-    fun showStatus(coordinator: SearchCoordinator, accountFor: (SavedServer) -> PlexAccount = ::plexAccount) {
+    fun showStatus(
+        coordinator: SearchCoordinator,
+        onJump: (SearchCoordinator.Slot) -> Unit,
+        accountFor: (SavedServer) -> PlexAccount = ::plexAccount,
+    ) {
         unlock.close()
         val slots = coordinator.slots
         val options = slots.map { Option(title(it.entry), context.getString(it.status)) }
         statusPanel = OptionsPanel(context, context.getString(R.string.search_sources), options) {
             val slot = slots[it]
-            if (slot.canUnlock) {
-                unlock.start(slot.entry, accountFor(slot.entry)) { coordinator.retry(slot) }
-            } else coordinator.retry(slot)
+            when {
+                slot.canUnlock -> unlock.start(slot.entry, accountFor(slot.entry)) { coordinator.retry(slot) }
+                slot.retryable -> coordinator.retry(slot)
+                else -> onJump(slot)
+            }
+        }.withSelectionFilter { index ->
+            val slot = slots[index]
+            !slot.pending && (slot.canUnlock || slot.retryable || slot.rows.isNotEmpty())
         }.also { it.show() }
     }
 

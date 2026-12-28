@@ -194,7 +194,7 @@
     <string name="search_session_expired">请重新登录此服务器</string>
     <string name="search_unlock">账号已锁定 · 选择以解锁并搜索</string>
     <string name="search_locked">请先在对应服务器解锁账号</string>
-    <string name="search_has_results">已找到结果</string>
+    <string name="search_has_results">已找到结果 · 跳转</string>
     <string name="search_no_matches">无匹配结果</string>
     <string name="search_unavailable">部分服务器不可用，请查看详情或重试。</string>
     <string name="search_hint">搜索电影、剧集</string>
