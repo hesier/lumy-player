@@ -65,12 +65,21 @@ class HomeActivity : ThemedActivity(), HomeHost {
     private lateinit var entryId: String
     /** 建页面时的服务器列表，决定顶部是否显示切换按钮 */
     private var serversSnapshot: List<SavedServer> = emptyList()
+    internal var suppressNextServerListRecreate = false
 
     override fun onRestart() {
         super.onRestart()
         val app = LumyApp.instance
         // 在设置里切换 / 删除了当前服务器
         if (app.currentEntry?.id != entryId) return restart(this)
+        if (suppressNextServerListRecreate) {
+            suppressNextServerListRecreate = false
+            serversSnapshot = app.store.servers
+            if (app.currentServer() !== server) {
+                app.currentServer()?.let { server = it }
+            }
+            return
+        }
         // 删除 / 添加了别的服务器：切换按钮的有无和列表都要更新
         if (app.store.servers != serversSnapshot || app.currentServer() !== server) return recreate()
         val snapshot = sidebarSnapshot ?: return
@@ -519,6 +528,16 @@ class HomeActivity : ThemedActivity(), HomeHost {
                 Toast.makeText(this@HomeActivity, getString(R.string.servers_unreachable, LumyApp.instance.currentEntry?.displayName ?: server.session.name), Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    override fun relogin() {
+        val kind = server.session.kind
+        val intent = if (kind == ServerKind.PLEX) {
+            com.hesier.lumy.ui.login.LoginActivity.intent(this, replaceId = entryId)
+        } else {
+            com.hesier.lumy.ui.login.DirectLoginActivity.intent(this, kind, replaceId = entryId)
+        }
+        startActivity(intent)
     }
 
     companion object {

@@ -45,10 +45,14 @@ class DirectLoginActivity : ThemedActivity() {
     private val kind by lazy {
         runCatching { ServerKind.valueOf(intent.getStringExtra(EXTRA_KIND)!!) }.getOrDefault(ServerKind.JELLYFIN)
     }
+    private val replaceId get() = intent.getStringExtra(EXTRA_REPLACE_ID)
+    private val keepCurrent get() = intent.getBooleanExtra(EXTRA_KEEP_CURRENT, false)
 
     private var proxyDraft: ServerProxyDraft? = null
-    private val jellyfinConnector get() = proxyDraft?.network?.jellyfinConnector ?: app.jellyfinConnector
-    private val fnosConnector get() = proxyDraft?.network?.fnosConnector ?: app.fnosConnector
+    private val jellyfinConnector get() = proxyDraft?.network?.jellyfinConnector
+        ?: app.serverNetwork(replaceId)?.jellyfinConnector ?: app.jellyfinConnector
+    private val fnosConnector get() = proxyDraft?.network?.fnosConnector
+        ?: app.serverNetwork(replaceId)?.fnosConnector ?: app.fnosConnector
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,10 +92,20 @@ class DirectLoginActivity : ThemedActivity() {
         binding.phoneInput.refresh.setOnClickListener {
             if (!busy) phoneInput?.start(binding.phoneInput)
         }
-        binding.address.requestFocus()
+        val existing = replaceId?.let { id -> app.store.servers.firstOrNull { it.id == id } }
+        if (existing != null) {
+            binding.address.setText(existing.session.baseUrl)
+            binding.username.setText(existing.userName.orEmpty())
+            binding.name.setText(existing.customName.orEmpty())
+            val focusTarget = if (existing.userName.isNullOrBlank()) binding.username else binding.password
+            focusTarget.requestFocus()
+        } else {
+            binding.address.requestFocus()
+        }
     }
 
-    private fun proxyPolicy(): ServerProxy = proxyDraft?.policy ?: ServerProxy()
+    private fun proxyPolicy(): ServerProxy = proxyDraft?.policy
+        ?: replaceId?.let { app.settings.serverProxy(it) } ?: ServerProxy()
 
     private fun openProxy() {
         if (busy) return
@@ -229,7 +243,25 @@ class DirectLoginActivity : ThemedActivity() {
             .setOnCancelListener { quickJob?.cancel() }
             .show()
         val login = connector.awaitLogin(pairing)
-        app.addServerWithProxy(login.session, userName = login.username, customName = binding.name.text.toString(), proxyDraft = proxyDraft)
+        completeLogin(login.session, login.username)
+    }
+
+    private fun completeLogin(session: ServerSession, username: String?) {
+        val targetId = replaceId
+        val customName = binding.name.text.toString()
+        if (targetId != null) {
+            app.replaceServerWithProxy(
+                targetId, session, accountToken = null, plexHome = null, proxyDraft = proxyDraft,
+                userName = username, customName = customName, keepCustomName = false, switch = !keepCurrent,
+            )
+            if (keepCurrent) {
+                setResult(RESULT_OK)
+                finish()
+                return
+            }
+        } else {
+            app.addServerWithProxy(session, userName = username, customName = customName, proxyDraft = proxyDraft)
+        }
         HomeActivity.restart(this)
         finish()
     }
@@ -261,9 +293,7 @@ class DirectLoginActivity : ThemedActivity() {
                     return@run getString(if (wrong) R.string.direct_login_wrong_password else R.string.direct_login_failed, it.readableMessage()) to
                         if (wrong) binding.password else binding.connect
                 }
-                app.addServerWithProxy(session, userName = username, customName = binding.name.text.toString(), proxyDraft = proxyDraft)
-                HomeActivity.restart(this@DirectLoginActivity)
-                finish()
+                completeLogin(session, username)
                 null
             }
             busy = false
@@ -312,8 +342,13 @@ class DirectLoginActivity : ThemedActivity() {
 
     companion object {
         private const val EXTRA_KIND = "kind"
+        private const val EXTRA_REPLACE_ID = "replace_id"
+        private const val EXTRA_KEEP_CURRENT = "keep_current"
 
-        fun intent(context: Context, kind: ServerKind): Intent =
-            Intent(context, DirectLoginActivity::class.java).putExtra(EXTRA_KIND, kind.name)
+        fun intent(context: Context, kind: ServerKind, replaceId: String? = null, keepCurrent: Boolean = false): Intent =
+            Intent(context, DirectLoginActivity::class.java)
+                .putExtra(EXTRA_KIND, kind.name)
+                .putExtra(EXTRA_REPLACE_ID, replaceId)
+                .putExtra(EXTRA_KEEP_CURRENT, keepCurrent)
     }
 }

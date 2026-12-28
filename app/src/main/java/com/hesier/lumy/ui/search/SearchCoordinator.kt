@@ -24,7 +24,7 @@ internal class SearchCoordinator(
     private val query: String,
     private val onUpdate: () -> Unit,
 ) {
-    class Slot(val entry: SavedServer) {
+    class Slot(var entry: SavedServer) {
         val key = "${entry.id.length}:${entry.id}"
         var source: MediaSourceSession? = null
         var boundServer: MediaServer? = null
@@ -34,6 +34,7 @@ internal class SearchCoordinator(
         var pending = true
 
         val canUnlock get() = error == R.string.search_locked && entry.plexHome != null
+        val canRelogin get() = error == R.string.search_session_expired
         val retryable get() = error == R.string.search_failed_retry || error == R.string.search_timeout
         val status get() = when {
             pending -> R.string.search_pending
@@ -62,6 +63,18 @@ internal class SearchCoordinator(
             onUpdate()
             load(slot)
         }
+    }
+
+    fun retryWithUpdatedEntry(slot: Slot, updated: SavedServer) {
+        if (!job.isActive) return
+        slot.entry = updated
+        slot.observer?.cancel()
+        slot.source = null
+        slot.boundServer = null
+        slot.error = null
+        slot.pending = true
+        onUpdate()
+        load(slot)
     }
 
     fun sourceFor(server: MediaServer): MediaSourceSession? =

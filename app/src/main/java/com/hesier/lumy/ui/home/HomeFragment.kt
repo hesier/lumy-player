@@ -21,6 +21,7 @@ import com.hesier.lumy.ui.widget.HubRowAdapter
 import com.hesier.lumy.ui.widget.StartAlignedLayoutManager
 import com.hesier.lumy.ui.widget.attempt
 import com.hesier.lumy.ui.widget.hide
+import com.hesier.lumy.ui.widget.isAuthExpired
 import com.hesier.lumy.ui.widget.readableMessage
 import com.hesier.lumy.ui.widget.showLoading
 import com.hesier.lumy.ui.widget.showMessage
@@ -99,8 +100,14 @@ class HomeFragment : Fragment(), ItemChangeListener {
             ensureActive()
             if (_binding == null || app.currentEntry?.id != id) return@launch
             val hubs = result.getOrElse {
-                if (!silent) binding.state.showMessage(getString(R.string.load_failed, it.readableMessage()),
-                    getString(R.string.reconnect)) { host.reconnect() }
+                if (!silent) {
+                    if (it.isAuthExpired()) {
+                        binding.state.showMessage(getString(R.string.session_expired), getString(R.string.server_relogin)) { host.relogin() }
+                    } else {
+                        binding.state.showMessage(getString(R.string.load_failed, it.readableMessage()),
+                            getString(R.string.reconnect)) { host.reconnect() }
+                    }
+                }
                 return@launch
             }
             // Launcher sync must always see the unfiltered server response.

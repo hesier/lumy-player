@@ -11,6 +11,11 @@ Each release has a `## <versionName> - <date>` section here and in the Chinese c
 - Search across saved servers, retry individual sources and play results without changing the active server.
 - Unlock locked Plex Home members directly from the search status panel and jump straight to a server's results.
 
+### Sign-in & navigation
+
+- Detect expired sign-in sessions across servers (including fnOS native endpoints) and allow in-place re-login from Home, Library, Favorites, multi-server search, and Settings without losing server configuration.
+- Fixed a focus trap on the Favorites page where rapid errors while switching tabs pulled focus back to the Retry button and blocked navigation to the sidebar.
+
 ### Emby
 
 - Fixed next-episode autoplay and special episode ordering on Emby servers, falling back to season lists when next-episode lookups fail or return inconsistent results.

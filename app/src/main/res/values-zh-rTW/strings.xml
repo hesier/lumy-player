@@ -143,6 +143,8 @@
     <string name="server_current">目前</string>
     <string name="server_switch">切換到這台伺服器</string>
     <string name="server_repick">重新選擇 Plex 伺服器</string>
+    <string name="server_relogin">重新登入</string>
+    <string name="session_expired">登入已失效，請重新登入。</string>
     <string name="server_rename">重新命名</string>
     <string name="server_rename_save">儲存</string>
     <string name="server_remove">移除這台伺服器</string>
@@ -191,7 +193,7 @@
     <string name="search_pending">搜尋中…</string>
     <string name="search_timeout">連線逾時 · 重試</string>
     <string name="search_failed_retry">搜尋失敗 · 重試</string>
-    <string name="search_session_expired">請重新登入此伺服器</string>
+    <string name="search_session_expired">登入已失效 · 重新登入</string>
     <string name="search_unlock">帳號已鎖定 · 選取以解鎖並搜尋</string>
     <string name="search_locked">請先在對應的伺服器解鎖帳號</string>
     <string name="search_has_results">已找到結果 · 跳轉</string>

@@ -38,6 +38,7 @@ import com.hesier.lumy.ui.widget.OptionsPanel
 import com.hesier.lumy.ui.widget.addActionButton
 import com.hesier.lumy.ui.widget.attempt
 import com.hesier.lumy.ui.widget.hide
+import com.hesier.lumy.ui.widget.isAuthExpired
 import com.hesier.lumy.ui.widget.readableMessage
 import com.hesier.lumy.ui.widget.showLoading
 import com.hesier.lumy.ui.widget.showMessage
@@ -153,8 +154,14 @@ class LibraryFragment : Fragment(), ItemChangeListener {
         val gen = generation
         scope.launch(job) {
             val first = attempt { host.server.libraryItems(libraryId, 0, PAGE_SIZE, query) }.getOrElse {
-                binding.state.showMessage(getString(R.string.load_failed, it.readableMessage()), getString(R.string.reconnect)) {
-                    host.reconnect()
+                if (it.isAuthExpired()) {
+                    binding.state.showMessage(getString(R.string.session_expired), getString(R.string.server_relogin)) {
+                        host.relogin()
+                    }
+                } else {
+                    binding.state.showMessage(getString(R.string.load_failed, it.readableMessage()), getString(R.string.reconnect)) {
+                        host.reconnect()
+                    }
                 }
                 return@launch
             }

@@ -2,6 +2,7 @@ package com.hesier.lumy.ui.favorites
 
 import android.graphics.Rect
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +22,7 @@ import com.hesier.lumy.ui.widget.CardAdapter
 import com.hesier.lumy.ui.widget.addActionButton
 import com.hesier.lumy.ui.widget.attempt
 import com.hesier.lumy.ui.widget.hide
+import com.hesier.lumy.ui.widget.isAuthExpired
 import com.hesier.lumy.ui.widget.readableMessage
 import com.hesier.lumy.ui.widget.showLoading
 import com.hesier.lumy.ui.widget.showMessage
@@ -78,6 +80,14 @@ class FavoritesFragment : Fragment(), ItemChangeListener {
             }
         }
         updateCategories()
+        binding.state.action.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == KeyEvent.KEYCODE_DPAD_UP && event.action == KeyEvent.ACTION_DOWN) {
+                binding.categories.getChildAt(category)?.requestFocus()
+                true
+            } else {
+                false
+            }
+        }
     }
 
     override fun onResume() {
@@ -144,6 +154,7 @@ class FavoritesFragment : Fragment(), ItemChangeListener {
         val currentBinding = _binding ?: return false
         if (!currentBinding.categories.hasFocus()) return false
         if (items.isNotEmpty()) restoreCardFocus()
+        else if (currentBinding.state.action.visibility == View.VISIBLE) currentBinding.state.action.requestFocus()
         return true
     }
 
@@ -240,8 +251,16 @@ class FavoritesFragment : Fragment(), ItemChangeListener {
     }
 
     private fun showError(error: Throwable) {
-        binding.state.showMessage(getString(R.string.load_failed, error.readableMessage()), getString(R.string.retry)) {
-            reload(true)
+        // Keep focus on the category bar or sidebar when switching tabs triggers an immediate error.
+        val focusAction = !binding.categories.hasFocus() && binding.root.hasFocus()
+        if (error.isAuthExpired()) {
+            binding.state.showMessage(getString(R.string.session_expired), getString(R.string.server_relogin), focusAction) {
+                host.relogin()
+            }
+        } else {
+            binding.state.showMessage(getString(R.string.load_failed, error.readableMessage()), getString(R.string.retry), focusAction) {
+                reload(true)
+            }
         }
     }
 

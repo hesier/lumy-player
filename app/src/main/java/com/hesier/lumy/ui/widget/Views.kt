@@ -2,6 +2,7 @@ package com.hesier.lumy.ui.widget
 
 import android.view.View
 import android.view.ViewOutlineProvider
+import com.hesier.lumy.core.HttpStatusException
 import com.hesier.lumy.databinding.ViewStateBinding
 import kotlinx.coroutines.CancellationException
 
@@ -45,7 +46,12 @@ fun ViewStateBinding.showLoading() {
     action.visibility = View.GONE
 }
 
-fun ViewStateBinding.showMessage(text: CharSequence, actionLabel: CharSequence? = null, onAction: (() -> Unit)? = null) {
+fun ViewStateBinding.showMessage(
+    text: CharSequence,
+    actionLabel: CharSequence? = null,
+    focusAction: Boolean = true,
+    onAction: (() -> Unit)? = null,
+) {
     root.visibility = View.VISIBLE
     progress.visibility = View.GONE
     message.visibility = View.VISIBLE
@@ -54,7 +60,7 @@ fun ViewStateBinding.showMessage(text: CharSequence, actionLabel: CharSequence? 
         action.visibility = View.VISIBLE
         action.text = actionLabel
         action.setOnClickListener { onAction() }
-        action.requestFocus()
+        if (focusAction) action.requestFocus()
     } else {
         action.visibility = View.GONE
     }
@@ -74,3 +80,6 @@ suspend inline fun <T> attempt(crossinline block: suspend () -> T): Result<T> = 
 }
 
 fun Throwable.readableMessage(): String = message?.takeIf { it.isNotBlank() } ?: javaClass.simpleName
+
+/** Only HTTP 401 confirms that the saved sign-in session has expired. */
+fun Throwable.isAuthExpired(): Boolean = this is HttpStatusException && code == 401

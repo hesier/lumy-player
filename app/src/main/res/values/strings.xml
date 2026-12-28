@@ -156,6 +156,8 @@
     <string name="server_current">Current</string>
     <string name="server_switch">Switch to this server</string>
     <string name="server_repick">Choose another Plex server</string>
+    <string name="server_relogin">Sign in again</string>
+    <string name="session_expired">Sign-in expired. Please sign in again.</string>
     <string name="server_rename">Rename</string>
     <string name="server_rename_save">Save</string>
     <string name="server_remove">Remove this server</string>
@@ -209,7 +211,7 @@
     <string name="search_pending">Searching…</string>
     <string name="search_timeout">Timed out · Retry</string>
     <string name="search_failed_retry">Search failed · Retry</string>
-    <string name="search_session_expired">Sign in to this server again</string>
+    <string name="search_session_expired">Sign-in expired · Sign in again</string>
     <string name="search_unlock">Locked · Select to unlock and search</string>
     <string name="search_locked">Unlock this account on its server first</string>
     <string name="search_has_results">Results available · Jump to results</string>

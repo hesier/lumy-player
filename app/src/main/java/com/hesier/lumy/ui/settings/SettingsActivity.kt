@@ -473,6 +473,14 @@ class SettingsActivity : ThemedActivity() {
                     } else startActivity(ServersActivity.intent(this@SettingsActivity, token, replaceId = server.id))
                 })
             }
+            add(getString(R.string.server_relogin) to {
+                val intent = if (server.kind == ServerKind.PLEX) {
+                    com.hesier.lumy.ui.login.LoginActivity.intent(this@SettingsActivity, replaceId = server.id)
+                } else {
+                    com.hesier.lumy.ui.login.DirectLoginActivity.intent(this@SettingsActivity, server.kind, replaceId = server.id)
+                }
+                startActivity(intent)
+            })
             val proxy = settings.serverProxy(server.id)
             val proxyIndex = size
             add(proxy.summary(this@SettingsActivity) to {

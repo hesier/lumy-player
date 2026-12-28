@@ -22,16 +22,11 @@ internal class SearchSources(private val binding: FragmentSearchBinding, scope: 
     private val app = LumyApp.instance
     private val context: Context get() = binding.root.context
     private val currentId = app.currentEntry?.id.orEmpty()
-    val entries = app.store.servers.sortedByDescending { it.id == currentId }
-    private val identities = entries.map { it.sourceStamp() }.sorted()
-    private val accounts = identities.joinToString().let {
-        Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(it.toByteArray()), Base64.NO_WRAP)
-    }
-    private val labels = entries.associate { entry ->
-        val account = entry.plexHome?.userName ?: entry.userName
-        val name = listOfNotNull(entry.displayName, entry.kind.label(context), account).joinToString(" · ")
-        entry.id to name
-    }
+    var entries = app.store.servers.sortedByDescending { it.id == currentId }
+        private set
+    private var identities = entries.map { it.sourceStamp() }.sorted()
+    private var accounts = accountHash(identities)
+    private var labels = buildLabels(entries)
     private val unlock = PlexSearchUnlock(context, scope)
     private var panel: OptionsPanel? = null
     private var statusPanel: OptionsPanel? = null
@@ -46,6 +41,25 @@ internal class SearchSources(private val binding: FragmentSearchBinding, scope: 
             setText(scopeTitle())
             setOnClickListener { chooseScope(onChange) }
         }
+    }
+
+    private fun accountHash(stamps: List<String>): String = stamps.joinToString().let {
+        Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(it.toByteArray()), Base64.NO_WRAP)
+    }
+
+    private fun buildLabels(list: List<SavedServer>): Map<String, String> = list.associate { entry ->
+        val account = entry.plexHome?.userName ?: entry.userName
+        val name = listOfNotNull(entry.displayName, entry.kind.label(context), account).joinToString(" · ")
+        entry.id to name
+    }
+
+    /** Refresh cached source metadata and keep multi-server consent after an in-place re-login. */
+    fun refreshEntries() {
+        entries = app.store.servers.sortedByDescending { it.id == currentId }
+        identities = entries.map { it.sourceStamp() }.sorted()
+        accounts = accountHash(identities)
+        labels = buildLabels(entries)
+        if (all) app.settings.setSearchScope(currentId, accounts)
     }
 
     private fun title(entry: SavedServer): String {
@@ -88,6 +102,7 @@ internal class SearchSources(private val binding: FragmentSearchBinding, scope: 
     fun showStatus(
         coordinator: SearchCoordinator,
         onJump: (SearchCoordinator.Slot) -> Unit,
+        onRelogin: (SearchCoordinator.Slot) -> Unit = {},
         accountFor: (SavedServer) -> PlexAccount = ::plexAccount,
     ) {
         unlock.close()
@@ -97,12 +112,13 @@ internal class SearchSources(private val binding: FragmentSearchBinding, scope: 
             val slot = slots[it]
             when {
                 slot.canUnlock -> unlock.start(slot.entry, accountFor(slot.entry)) { coordinator.retry(slot) }
+                slot.canRelogin -> onRelogin(slot)
                 slot.retryable -> coordinator.retry(slot)
                 else -> onJump(slot)
             }
         }.withSelectionFilter { index ->
             val slot = slots[index]
-            !slot.pending && (slot.canUnlock || slot.retryable || slot.rows.isNotEmpty())
+            !slot.pending && (slot.canUnlock || slot.canRelogin || slot.retryable || slot.rows.isNotEmpty())
         }.also { it.show() }
     }
 

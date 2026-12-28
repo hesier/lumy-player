@@ -1,5 +1,6 @@
 package com.hesier.lumy.ui.search
 
+import android.app.Activity
 import android.content.Context
 import android.os.Bundle
 import android.text.Editable
@@ -10,24 +11,30 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.doOnNextLayout
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
+import com.hesier.lumy.LumyApp
 import com.hesier.lumy.R
 import com.hesier.lumy.core.Hub
 import com.hesier.lumy.core.MediaItem
+import com.hesier.lumy.core.ServerKind
 import com.hesier.lumy.databinding.FragmentSearchBinding
 import com.hesier.lumy.ui.Navigator
 import com.hesier.lumy.ui.home.HomeActivity
 import com.hesier.lumy.ui.home.HomeHost
 import com.hesier.lumy.ui.home.ItemChangeListener
+import com.hesier.lumy.ui.login.DirectLoginActivity
+import com.hesier.lumy.ui.login.LoginActivity
 import com.hesier.lumy.ui.widget.HubRowAdapter
 import com.hesier.lumy.ui.widget.ItemMenu
 import com.hesier.lumy.ui.widget.StartAlignedLayoutManager
 import com.hesier.lumy.ui.widget.attempt
 import com.hesier.lumy.ui.widget.displayTitle
 import com.hesier.lumy.ui.widget.enableDpadNavigation
+import com.hesier.lumy.ui.widget.isAuthExpired
 import com.hesier.lumy.ui.widget.readableMessage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -47,6 +54,17 @@ class SearchFragment : Fragment(), ItemChangeListener {
     private var sources: SearchSources? = null
     private var coordinator: SearchCoordinator? = null
     private var followFirstResult = false
+    private var reloginTarget: Pair<SearchCoordinator, SearchCoordinator.Slot>? = null
+    private val reloginLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val pending = reloginTarget
+        reloginTarget = null
+        if (result.resultCode != Activity.RESULT_OK || pending == null) return@registerForActivityResult
+        val (search, slot) = pending
+        if (coordinator !== search) return@registerForActivityResult
+        val updated = LumyApp.instance.store.servers.firstOrNull { it.id == slot.entry.id } ?: return@registerForActivityResult
+        sources?.refreshEntries()
+        search.retryWithUpdatedEntry(slot, updated)
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentSearchBinding.inflate(inflater, container, false)
@@ -61,7 +79,7 @@ class SearchFragment : Fragment(), ItemChangeListener {
                 schedule(binding.query.text.toString(), 0)
             }
         }
-        binding.searchStatus.setOnClickListener { coordinator?.let { sources?.showStatus(it, ::jumpToSource) } }
+        binding.searchStatus.setOnClickListener { coordinator?.let { sources?.showStatus(it, ::jumpToSource, ::reloginSource) } }
         binding.query.enableDpadNavigation { direction ->
             when (direction) {
                 View.FOCUS_DOWN -> {
@@ -227,7 +245,8 @@ class SearchFragment : Fragment(), ItemChangeListener {
             if (version != requestVersion || _binding == null) return@launch
             binding.progress.visibility = View.GONE
             val hubs = result.getOrElse {
-                binding.empty.text = getString(R.string.load_failed, it.readableMessage())
+                binding.empty.text = if (it.isAuthExpired()) getString(R.string.session_expired)
+                else getString(R.string.load_failed, it.readableMessage())
                 binding.empty.visibility = View.VISIBLE
                 return@launch
             }
@@ -278,6 +297,18 @@ class SearchFragment : Fragment(), ItemChangeListener {
         }
         coordinator = search
         search.start()
+    }
+
+    private fun reloginSource(slot: SearchCoordinator.Slot) {
+        val active = coordinator ?: return
+        val entry = slot.entry
+        if (entry.kind == ServerKind.PLEX) {
+            startActivity(LoginActivity.intent(requireContext(), replaceId = entry.id))
+            return
+        }
+        reloginTarget = active to slot
+        (activity as? HomeActivity)?.suppressNextServerListRecreate = true
+        reloginLauncher.launch(DirectLoginActivity.intent(requireContext(), entry.kind, replaceId = entry.id, keepCurrent = true))
     }
 
     private fun jumpToSource(slot: SearchCoordinator.Slot) {

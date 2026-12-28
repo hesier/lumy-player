@@ -6,6 +6,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -14,6 +15,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 /** Uses the server's public web protocol without bundling its application credentials. */
@@ -53,10 +55,33 @@ internal class FnOsNativeClient(
         signing.version?.let { request.header("X-Trim-Client-Version", it) }
         if (raw != null) request.method(method, client.jsonBody(raw))
         val result = client.json.parseToJsonElement(client.execute(request.build(), http)).jsonObject
-        if (result["code"]?.jsonPrimitive?.intOrNull != 0) {
-            throw IOException("fnOS native request failed (${result["code"]}): ${url.encodedPath}")
+        val code = result["code"]?.jsonPrimitive?.intOrNull
+        if (code != 0) {
+            val detail = result["msg"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            val message = buildString {
+                append("fnOS native request failed (${result["code"]}): ${url.encodedPath}")
+                if (detail != null) append(" - $detail")
+            }
+            if (isSessionExpired()) throw FnOsHttpException(401, message)
+            throw IOException(message)
         }
         return result["data"] ?: JsonNull
+    }
+
+    // Confirm auth expiry via the standard compatibility endpoint instead of guessing native error codes.
+    private suspend fun isSessionExpired(): Boolean {
+        val userId = session.userId?.takeIf { it.isNotBlank() } ?: return false
+        val probeHttp = http.newBuilder().callTimeout(5, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+        val req = client.request("${session.baseUrl.trimEnd('/')}/Users/$userId", session.token,
+            session.deviceId ?: client.info.deviceId).build()
+        return try {
+            client.execute(req, probeHttp)
+            false
+        } catch (error: FnOsHttpException) {
+            error.code == 401
+        } catch (_: IOException) {
+            false
+        }
     }
 
     private fun apiUrl(path: String): HttpUrl {

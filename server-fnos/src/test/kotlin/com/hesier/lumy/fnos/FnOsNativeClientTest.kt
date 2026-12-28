@@ -29,7 +29,7 @@ class FnOsNativeClientTest {
     }
 
     private fun native() = FnOsNativeClient(
-        ServerSession(ServerKind.FNOS, "server", "Test", web.url("/").toString().trimEnd('/'), "test-token"),
+        ServerSession(ServerKind.FNOS, "server", "Test", web.url("/").toString().trimEnd('/'), "test-token", userId = "user-1"),
         client,
     )
 
@@ -94,11 +94,30 @@ class FnOsNativeClientTest {
     fun `business error becomes IOException`() = runBlocking {
         bootstrap()
         web.enqueue(MockResponse().setBody("""{"code":1003,"msg":"invalid sign"}"""))
+        web.enqueue(MockResponse().setBody("""{"Id":"user-1"}"""))
         try {
             native().get("user/info")
             fail("Expected business error")
         } catch (error: IOException) {
+            assertTrue(error !is FnOsHttpException)
             assertTrue(error.message!!.contains("1003"))
+            assertTrue(error.message!!.contains("invalid sign"))
+            assertTrue(!error.message!!.contains("test-token"))
+        }
+    }
+
+    @Test
+    fun `expired session on native error becomes 401`() = runBlocking {
+        bootstrap()
+        web.enqueue(MockResponse().setBody("""{"code":-2,"msg":"token expired"}"""))
+        web.enqueue(MockResponse().setResponseCode(401))
+        try {
+            native().get("play/list")
+            fail("Expected 401 error")
+        } catch (error: FnOsHttpException) {
+            assertEquals(401, error.code)
+            assertTrue(error.message!!.contains("-2"))
+            assertTrue(error.message!!.contains("token expired"))
             assertTrue(!error.message!!.contains("test-token"))
         }
     }

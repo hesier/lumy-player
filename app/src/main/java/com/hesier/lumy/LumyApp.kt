@@ -275,9 +275,12 @@ class LumyApp : Application(), ImageLoaderFactory {
         replaceServerWithProxy(id, session, accountToken, plexHome)
 
     internal fun replaceServerWithProxy(id: String, session: ServerSession, accountToken: String?,
-        plexHome: PlexHomeIdentity?, proxyDraft: ServerProxyDraft? = null) {
+        plexHome: PlexHomeIdentity?, proxyDraft: ServerProxyDraft? = null,
+        userName: String? = plexHome?.userName, customName: String? = null, keepCustomName: Boolean = true,
+        switch: Boolean = true) {
         val entry = store.servers.firstOrNull { it.id == id }
-            ?: return addServerWithProxy(session, accountToken, plexHome = plexHome, proxyDraft = proxyDraft)
+            ?: return addServerWithProxy(session, accountToken, userName = userName, customName = customName,
+                plexHome = plexHome, proxyDraft = proxyDraft)
         if (proxyDraft != null) {
             setServerProxy(id, proxyDraft.policy)
             if (serverProxyDraft === proxyDraft) serverProxyDraft = null
@@ -285,9 +288,10 @@ class LumyApp : Application(), ImageLoaderFactory {
         if (currentEntry?.id == id && (entry.session != session || entry.plexHome?.userId != plexHome?.userId)) WatchNextManager.onServerChanged(this)
         unlockedSearchMembers.remove(id)
         sourceSessions.remove(id)
+        val resolvedName = if (keepCustomName) entry.customName else customName?.trim()?.takeIf { it.isNotEmpty() }
         store.update(entry.copy(session = session, accountToken = accountToken ?: entry.accountToken,
-            userName = plexHome?.userName, plexHome = plexHome))
-        switchTo(id)
+            userName = userName ?: entry.userName, customName = resolvedName, plexHome = plexHome))
+        if (switch) switchTo(id) else if (currentEntry?.id == id) server = null
     }
 
     /** 名称留空则恢复为服务端返回的名称 */
