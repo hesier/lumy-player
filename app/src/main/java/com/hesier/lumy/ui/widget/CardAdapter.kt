@@ -34,6 +34,7 @@ class CardAdapter(
     private val onLongClick: ((MediaItem) -> Unit)? = null,
     private val onMissing: ((position: Int) -> Unit)? = null,
     private val onPositionClick: ((MediaItem, Int) -> Unit)? = null,
+    private val showFavoriteBadge: Boolean = true,
 ) : RecyclerView.Adapter<CardAdapter.Holder>() {
 
     private val items = ArrayList<MediaItem?>()
@@ -158,6 +159,8 @@ class CardAdapter(
         private val frame: View = view.findViewById(R.id.frame)
         private val title: TextView = view.findViewById(R.id.title)
         private val subtitle: TextView = view.findViewById(R.id.subtitle)
+        private val topBadges: View = view.findViewById(R.id.top_badges)
+        private val favorite: View = view.findViewById(R.id.favorite_badge)
         private val corner: View = view.findViewById(R.id.unwatched_corner)
         private val watched: View = view.findViewById(R.id.watched_badge)
         private val badge: TextView = view.findViewById(R.id.badge)
@@ -212,6 +215,7 @@ class CardAdapter(
                 subtitle.text = null
                 image.dispose()
                 image.setImageDrawable(null)
+                favorite.visibility = View.GONE
                 corner.visibility = View.GONE
                 watched.visibility = View.GONE
                 badge.visibility = View.GONE
@@ -241,13 +245,24 @@ class CardAdapter(
                 image.setImageDrawable(null)
             }
 
+            val showFavorite = owner.showFavoriteBadge && owner.server.supportsFavorites &&
+                style != HubStyle.PERSON && item.canFavorite && item.favorite
+            favorite.visibility = if (showFavorite) View.VISIBLE else View.GONE
             val unwatchedEpisodes = item.unwatchedCount?.takeIf { it > 0 && item.type != MediaType.EPISODE }
             badge.visibility = if (unwatchedEpisodes != null) View.VISIBLE else View.GONE
             badge.text = unwatchedEpisodes?.toString()
             watched.visibility = if (item.watched && unwatchedEpisodes == null && style != HubStyle.PERSON) View.VISIBLE else View.GONE
             val inProgress = item.progress?.takeIf { it > 0f && !item.watched }
-            corner.visibility =
-                if (unwatchedEpisodes == null && !item.watched && inProgress == null && item.type == MediaType.MOVIE) View.VISIBLE else View.GONE
+            val showUnwatchedCorner =
+                unwatchedEpisodes == null && !item.watched && inProgress == null && item.type == MediaType.MOVIE
+            corner.visibility = if (showUnwatchedCorner) View.VISIBLE else View.GONE
+            val badgeMarginEnd = ((if (showUnwatchedCorner) 22 else 6) * ctx.resources.displayMetrics.density).toInt()
+            (topBadges.layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
+                if (params.marginEnd != badgeMarginEnd) {
+                    params.marginEnd = badgeMarginEnd
+                    topBadges.layoutParams = params
+                }
+            }
             progress.visibility = if (inProgress != null) View.VISIBLE else View.GONE
             progress.progress = inProgress ?: 0f
             val position = item.viewOffsetMs?.takeIf {

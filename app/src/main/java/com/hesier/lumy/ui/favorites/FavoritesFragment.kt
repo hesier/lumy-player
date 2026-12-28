@@ -64,7 +64,7 @@ class FavoritesFragment : Fragment(), ItemChangeListener {
         }, { item ->
             returningFromDetail = true
             host.openItem(item)
-        }, host::showItemMenu)
+        }, host::showItemMenu, showFavoriteBadge = false)
         setupGrid()
         TYPES.forEachIndexed { index, _ ->
             binding.categories.addActionButton(R.drawable.ic_favorite, getString(LABELS[index])) {

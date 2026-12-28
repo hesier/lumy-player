@@ -10,34 +10,54 @@
         android:src="@drawable/corner_unwatched"
         android:visibility="gone" />
 
-    <ImageView
-        android:id="@+id/watched_badge"
-        android:layout_width="20dp"
-        android:layout_height="20dp"
-        android:layout_gravity="top|end"
-        android:layout_margin="6dp"
-        android:background="@drawable/badge_bg"
-        android:padding="2dp"
-        android:contentDescription="@string/filter_watched"
-        android:src="@drawable/ic_check"
-        android:tint="@color/on_accent"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/badge"
+    <LinearLayout
+        android:id="@+id/top_badges"
         android:layout_width="wrap_content"
-        android:layout_height="20dp"
+        android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_margin="6dp"
-        android:background="@drawable/badge_bg"
-        android:fontFamily="sans-serif-medium"
-        android:gravity="center"
-        android:minWidth="20dp"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:textColor="@color/on_accent"
-        android:textSize="11sp"
-        android:visibility="gone" />
+        android:layout_marginTop="6dp"
+        android:layout_marginEnd="6dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/favorite_badge"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:background="@drawable/card_badge_bg"
+            android:contentDescription="@string/nav_favorites"
+            android:padding="3dp"
+            android:src="@drawable/ic_favorite_filled"
+            android:tint="@color/accent"
+            android:visibility="gone" />
+
+        <ImageView
+            android:id="@+id/watched_badge"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/card_badge_bg"
+            android:contentDescription="@string/filter_watched"
+            android:padding="2dp"
+            android:src="@drawable/ic_check"
+            android:tint="@color/accent"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/badge"
+            android:layout_width="wrap_content"
+            android:layout_height="20dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/card_badge_bg"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:minWidth="20dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
+            android:textColor="@color/accent"
+            android:textSize="11sp"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <com.hesier.lumy.ui.widget.ProgressLine
         android:id="@+id/progress"
