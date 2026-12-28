@@ -28,7 +28,7 @@
             android:contentDescription="@string/nav_favorites"
             android:padding="3dp"
             android:src="@drawable/ic_favorite_filled"
-            android:tint="@color/accent"
+            android:tint="@color/card_badge_fg"
             android:visibility="gone" />
 
         <ImageView
@@ -40,7 +40,7 @@
             android:contentDescription="@string/filter_watched"
             android:padding="2dp"
             android:src="@drawable/ic_check"
-            android:tint="@color/accent"
+            android:tint="@color/card_badge_fg"
             android:visibility="gone" />
 
         <TextView
@@ -54,7 +54,7 @@
             android:minWidth="20dp"
             android:paddingStart="6dp"
             android:paddingEnd="6dp"
-            android:textColor="@color/accent"
+            android:textColor="@color/card_badge_fg"
             android:textSize="11sp"
             android:visibility="gone" />
     </LinearLayout>

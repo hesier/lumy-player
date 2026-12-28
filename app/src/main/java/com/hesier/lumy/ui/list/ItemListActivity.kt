@@ -13,6 +13,7 @@ import com.hesier.lumy.core.HubStyle
 import com.hesier.lumy.core.MediaItem
 import com.hesier.lumy.core.MediaServer
 import com.hesier.lumy.core.MediaType
+import com.hesier.lumy.LumyApp
 import com.hesier.lumy.MediaSourceSession
 import com.hesier.lumy.R
 import com.hesier.lumy.databinding.ActivityItemListBinding
@@ -39,6 +40,7 @@ class ItemListActivity : ThemedActivity() {
     private lateinit var server: MediaServer
     private lateinit var adapter: CardAdapter
     private var items: List<MediaItem> = emptyList()
+    private var openedItemId: String? = null
 
     private val kind get() = Kind.valueOf(intent.getStringExtra(EXTRA_KIND)!!)
     private val itemId get() = intent.getStringExtra(EXTRA_ID).orEmpty()
@@ -54,6 +56,18 @@ class ItemListActivity : ThemedActivity() {
     override fun onResume() {
         super.onResume()
         if (!::source.isInitialized || !source.isValid()) return finish()
+        val id = openedItemId ?: return
+        openedItemId = null
+        refreshOpenedItem(id)
+    }
+
+    private fun refreshOpenedItem(id: String) {
+        lifecycleScope.launch {
+            LumyApp.instance.awaitPendingReports()
+            val fresh = attempt { server.detail(id).item }.getOrNull() ?: return@launch
+            items = items.map { if (it.id == fresh.id) fresh else it }
+            adapter.update(fresh)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,10 +139,12 @@ class ItemListActivity : ThemedActivity() {
         } else if (isPlaylist && item.playable) {
             // 播放列表里点一项就从它开始在列表里播放（接着上次的进度）；菜单键 / 长按里可以进详情
             // The player skips non-playable entries.
+            openedItemId = item.id
             val index = items.subList(0, position).count { it.playable }
             startActivity(source.attach(PlayerActivity.intent(this, item.id, 0, PlayerActivity.RESUME_LATEST,
                 playlistId = itemId, playlistIndex = index)))
         } else {
+            if (kind == Kind.CONTAINER || kind == Kind.PERSON) openedItemId = item.id
             Navigator.openWithSource(this, item, server)
         }
     }

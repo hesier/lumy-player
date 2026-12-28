@@ -27,6 +27,7 @@ import com.hesier.lumy.core.MediaType
 import com.hesier.lumy.core.ResolutionFilter
 import com.hesier.lumy.core.SortOrder
 import com.hesier.lumy.core.WatchFilter
+import com.hesier.lumy.LumyApp
 import com.hesier.lumy.R
 import com.hesier.lumy.databinding.FragmentLibraryBinding
 import com.hesier.lumy.ui.home.HomeHost
@@ -68,6 +69,7 @@ class LibraryFragment : Fragment(), ItemChangeListener {
     /** 每次换筛选条件都递增，丢弃旧条件下还没返回的请求 */
     private var generation = 0
     private var queryJob: Job? = null
+    private var openedItemId: String? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         _binding = FragmentLibraryBinding.inflate(inflater, container, false)
@@ -77,7 +79,12 @@ class LibraryFragment : Fragment(), ItemChangeListener {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         binding.title.text = requireArguments().getString(ARG_TITLE)
         adapter = CardAdapter(
-            host.server, HubStyle.POSTER, host::showBackdrop, host::openItem, host::showItemMenu,
+            host.server, HubStyle.POSTER, host::showBackdrop,
+            onClick = { item ->
+                openedItemId = item.id
+                host.openItem(item)
+            },
+            onLongClick = host::showItemMenu,
             onMissing = { loadPage(it / PAGE_SIZE) },
         )
         val columns = spanCount()
@@ -110,6 +117,21 @@ class LibraryFragment : Fragment(), ItemChangeListener {
         renderFilters()
         reload()
         checkCollections()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val id = openedItemId ?: return
+        openedItemId = null
+        refreshOpenedItem(id)
+    }
+
+    private fun refreshOpenedItem(id: String) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            LumyApp.instance.awaitPendingReports()
+            val fresh = attempt { host.server.detail(id).item }.getOrNull() ?: return@launch
+            onItemChanged(fresh)
+        }
     }
 
     override fun onDestroyView() {

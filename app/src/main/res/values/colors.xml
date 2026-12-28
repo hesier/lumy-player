@@ -26,6 +26,8 @@
     <color name="scrim_bottom_center">#E6EEEFF2</color>
     <color name="scrim_end">#00EEEFF2</color>
     <color name="icon">@color/text_primary</color>
+    <!-- 卡片角标固定使用深色半透明底，前景保持深色主题的亮金色 -->
+    <color name="card_badge_fg">#FFE5A00D</color>
     <!-- 桌面图标 / 横幅底色，不随主题变 -->
     <color name="launcher_background">#FF1E1F24</color>
 </resources>

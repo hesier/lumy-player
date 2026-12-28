@@ -10,6 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.core.view.doOnNextLayout
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.hesier.lumy.LumyApp
 import com.hesier.lumy.MediaSourceSession
 import com.hesier.lumy.R
 import com.hesier.lumy.core.HubStyle
@@ -42,6 +43,7 @@ class SearchResultsActivity : ThemedActivity() {
     private var focusedPosition = 0
     private var restoreOffset = 0
     private var restoreId: String? = null
+    private var openedItemId: String? = null
     private val query get() = intent.getStringExtra(EXTRA_QUERY).orEmpty()
     private val scope get() = SearchScope(
         MediaType.valueOf(requireNotNull(intent.getStringExtra(EXTRA_TYPE))),
@@ -52,6 +54,19 @@ class SearchResultsActivity : ThemedActivity() {
         super.onResume()
         if (!::source.isInitialized || !source.isValid()) return finish()
         syncConnection()
+        val id = openedItemId ?: return
+        openedItemId = null
+        refreshOpenedItem(id)
+    }
+
+    private fun refreshOpenedItem(id: String) {
+        lifecycleScope.launch {
+            LumyApp.instance.awaitPendingReports()
+            val fresh = attempt { server.detail(id).item }.getOrNull() ?: return@launch
+            val index = items.indexOfFirst { it.id == fresh.id }
+            if (index >= 0) items[index] = fresh
+            cards.update(fresh)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,7 +107,10 @@ class SearchResultsActivity : ThemedActivity() {
     private fun configureCards() {
         cards = CardAdapter(server, HubStyle.POSTER,
             onFocused = { focusedPosition = cards.indexOf(it.id) },
-            onClick = { Navigator.openWithSource(this, it, server) },
+            onClick = {
+                openedItemId = it.id
+                Navigator.openWithSource(this, it, server)
+            },
             onLongClick = { ItemMenu.show(this, server, it) { changed ->
                 val index = items.indexOfFirst { item -> item.id == changed.id }
                 if (index >= 0) items[index] = changed

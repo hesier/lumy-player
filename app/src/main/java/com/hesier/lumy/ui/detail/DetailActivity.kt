@@ -80,6 +80,7 @@ class DetailActivity : ThemedActivity() {
     private var seasonJob: Job? = null
     private var episodesAdapter: CardAdapter? = null
     private var similarAdapter: CardAdapter? = null
+    private var openedSimilarId: String? = null
 
     private var versionIndex = 0
     private lateinit var fileInfo: FileInfoSection
@@ -296,6 +297,10 @@ class DetailActivity : ThemedActivity() {
             main?.item?.id?.let { id -> attempt { server.detail(id) }.getOrNull()?.let { main = it } }
             val playedId = returnedPlaybackId
             returnedPlaybackId = null
+            openedSimilarId?.let { id ->
+                openedSimilarId = null
+                attempt { server.detail(id).item }.getOrNull()?.let { similarAdapter?.update(it) }
+            }
             val previousSeason = currentSeasonId
             (playedId ?: selectedEpisode?.id)?.let { id ->
                 attempt { server.detail(id) }.getOrNull()?.let {
@@ -729,7 +734,10 @@ class DetailActivity : ThemedActivity() {
             val adapter = CardAdapter(
                 server, HubStyle.POSTER,
                 onFocused = {},
-                onClick = { Navigator.openWithSource(this@DetailActivity, it, server) },
+                onClick = {
+                    openedSimilarId = it.id
+                    Navigator.openWithSource(this@DetailActivity, it, server)
+                },
                 onLongClick = ::showSimilarMenu,
             ).also { it.submit(similar) }
             similarAdapter = adapter
