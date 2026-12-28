@@ -11,6 +11,7 @@ captures/
 CLAUDE.md
 /AGENTS.md
 /.local/
+/.tmp/
 *.jks
 *.keystore
 keystore.properties
