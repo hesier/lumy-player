@@ -46,7 +46,7 @@ internal class MediaSourceSession private constructor(
         }
         if (app.sourceSessions[entry.id] !== this) return false
         val saved = app.store.servers.firstOrNull { it.id == entry.id } ?: return false
-        if (app.needsPlexHomeSelection(saved) || saved.sourceStamp() != stamp) return false
+        if (app.needsSearchUnlock(saved) || saved.sourceStamp() != stamp) return false
         if (saved.session != entry.session) replaceConnection(app.createServer(saved))
         entry = saved
         return true
@@ -112,7 +112,7 @@ internal class MediaSourceSession private constructor(
         fun forEntry(entry: SavedServer): MediaSourceSession? {
             val app = LumyApp.instance
             val saved = app.store.servers.firstOrNull { it.id == entry.id } ?: return null
-            if (app.needsPlexHomeSelection(saved) || saved.sourceStamp() != entry.sourceStamp()) return null
+            if (app.needsSearchUnlock(saved) || saved.sourceStamp() != entry.sourceStamp()) return null
             val cached = app.sourceSessions[entry.id]
             if (cached?.isValid() == true) return cached
             return MediaSourceSession(saved, app.createServer(saved), true)

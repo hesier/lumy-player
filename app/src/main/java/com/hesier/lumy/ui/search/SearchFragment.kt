@@ -55,7 +55,7 @@ class SearchFragment : Fragment(), ItemChangeListener {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         binding.rows.layoutManager = StartAlignedLayoutManager(requireContext(), RecyclerView.VERTICAL)
-        sources = SearchSources(binding).apply {
+        sources = SearchSources(binding, viewLifecycleOwner.lifecycleScope).apply {
             bind {
                 hideKeyboard()
                 schedule(binding.query.text.toString(), 0)

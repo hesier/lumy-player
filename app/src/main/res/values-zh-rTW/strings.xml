@@ -192,6 +192,7 @@
     <string name="search_timeout">連線逾時 · 重試</string>
     <string name="search_failed_retry">搜尋失敗 · 重試</string>
     <string name="search_session_expired">請重新登入此伺服器</string>
+    <string name="search_unlock">帳號已鎖定 · 選取以解鎖並搜尋</string>
     <string name="search_locked">請先在對應的伺服器解鎖帳號</string>
     <string name="search_has_results">已找到結果</string>
     <string name="search_no_matches">無符合結果</string>

@@ -58,6 +58,7 @@ internal class FusionSearchTest(private val test: Instrumentation) {
             verifySubmittedFocus()
             verifyDelayedResults()
             verifyStatusPanel()
+            PlexSearchUnlockTest(test, home, fixture).runAll()
             verifyInvalidation()
             main { verifyPlexRefresh(store) }
             verifyPlexStream(test, store, fixture)
@@ -294,6 +295,7 @@ internal class SearchEndpoint(test: Instrumentation) {
         val movie = """{"Id":"shared-item","Type":"Movie","Name":"$user","MediaSources":[{"Id":"v","Container":"mp4"}]}"""
         val body = when {
             stream -> video
+            "/hubs/search" in path -> PLEX_RESULTS.toByteArray()
             "/library/metadata/1" in path -> PLEX_DETAIL.toByteArray()
             "/System/Info" in path -> """{"Id":"shared"}""".toByteArray()
             "/Items/shared-item" in path -> movie.toByteArray()

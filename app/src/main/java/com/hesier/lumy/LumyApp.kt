@@ -211,16 +211,33 @@ class LumyApp : Application(), ImageLoaderFactory {
 
     private val unlockedPlexHomes = mutableSetOf<String>()
     private var requireHomeSelection = false
+    private val unlockedSearchMembers = mutableMapOf<String, String>()
+
+    // Switching the sidebar requires a fresh Home selection, but does not revoke search consent.
+    internal fun needsSearchUnlock(entry: SavedServer): Boolean {
+        if (entry.kind != ServerKind.PLEX || entry.accountToken == null) return false
+        if (entry.plexHome == null) return true
+        return !settings.plexHomeAutoSignIn && unlockedSearchMembers[entry.id] != entry.sourceStamp()
+    }
+
+    internal fun unlockSearchMember(entry: SavedServer): Boolean {
+        val saved = store.servers.firstOrNull { it.id == entry.id } ?: return false
+        if (saved.plexHome == null || saved.sourceStamp() != entry.sourceStamp()) return false
+        unlockedSearchMembers[entry.id] = saved.sourceStamp()
+        return true
+    }
 
     fun needsPlexHomeSelection(entry: SavedServer): Boolean =
         entry.kind == ServerKind.PLEX && entry.accountToken != null && entry.id !in unlockedPlexHomes &&
             (requireHomeSelection || entry.plexHome == null || !settings.plexHomeAutoSignIn)
 
     fun lockPlexHome() {
+        unlockedSearchMembers.clear()
         unlockedPlexHomes.clear()
     }
 
     fun unlockPlexHome(id: String) {
+        store.servers.firstOrNull { it.id == id }?.let { unlockedSearchMembers[id] = it.sourceStamp() }
         unlockedPlexHomes += id
         requireHomeSelection = false
     }
@@ -266,6 +283,7 @@ class LumyApp : Application(), ImageLoaderFactory {
             if (serverProxyDraft === proxyDraft) serverProxyDraft = null
         }
         if (currentEntry?.id == id && (entry.session != session || entry.plexHome?.userId != plexHome?.userId)) WatchNextManager.onServerChanged(this)
+        unlockedSearchMembers.remove(id)
         sourceSessions.remove(id)
         store.update(entry.copy(session = session, accountToken = accountToken ?: entry.accountToken,
             userName = plexHome?.userName, plexHome = plexHome))
@@ -279,6 +297,7 @@ class LumyApp : Application(), ImageLoaderFactory {
     }
 
     fun switchTo(id: String, forceReset: Boolean = false) {
+        if (forceReset) unlockedSearchMembers.clear()
         if (forceReset || store.currentId != id) {
             unlockedPlexHomes.clear()
             requireHomeSelection = true
@@ -293,6 +312,7 @@ class LumyApp : Application(), ImageLoaderFactory {
     /** 删除后当前服务器变为列表里的第一台；全部删完时 [currentServer] 返回 null */
     fun removeServer(id: String) {
         val wasCurrent = currentEntry?.id == id
+        unlockedSearchMembers.remove(id)
         sourceSessions.remove(id)
         store.remove(id)
         if (wasCurrent) {

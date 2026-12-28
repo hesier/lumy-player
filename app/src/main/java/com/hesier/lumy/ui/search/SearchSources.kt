@@ -8,15 +8,17 @@ import com.hesier.lumy.R
 import com.hesier.lumy.core.Hub
 import com.hesier.lumy.data.SavedServer
 import com.hesier.lumy.databinding.FragmentSearchBinding
+import com.hesier.lumy.plex.PlexAccount
 import com.hesier.lumy.ui.label
 import com.hesier.lumy.ui.widget.Option
 import com.hesier.lumy.ui.widget.OptionsPanel
 import com.hesier.lumy.ui.widget.displayTitle
 import com.hesier.lumy.sourceStamp
 import java.security.MessageDigest
+import kotlinx.coroutines.CoroutineScope
 
 /** Scope consent is tied to the saved accounts, including the active Plex Home member. */
-internal class SearchSources(private val binding: FragmentSearchBinding) {
+internal class SearchSources(private val binding: FragmentSearchBinding, scope: CoroutineScope) {
     private val app = LumyApp.instance
     private val context: Context get() = binding.root.context
     private val currentId = app.currentEntry?.id.orEmpty()
@@ -30,6 +32,7 @@ internal class SearchSources(private val binding: FragmentSearchBinding) {
         val name = listOfNotNull(entry.displayName, entry.kind.label(context), account).joinToString(" · ")
         entry.id to name
     }
+    private val unlock = PlexSearchUnlock(context, scope)
     private var panel: OptionsPanel? = null
     private var statusPanel: OptionsPanel? = null
     var all = entries.size > 1 && app.settings.searchesAllServers(currentId, accounts)
@@ -73,17 +76,24 @@ internal class SearchSources(private val binding: FragmentSearchBinding) {
     }
 
     fun close() {
+        unlock.close()
         statusPanel?.dismiss()
         statusPanel = null
         panel?.dismiss()
         panel = null
     }
 
-    fun showStatus(coordinator: SearchCoordinator) {
+    private fun plexAccount(entry: SavedServer) = app.serverNetwork(entry.id)?.plexAccount ?: app.plexAccount
+
+    fun showStatus(coordinator: SearchCoordinator, accountFor: (SavedServer) -> PlexAccount = ::plexAccount) {
+        unlock.close()
         val slots = coordinator.slots
         val options = slots.map { Option(title(it.entry), context.getString(it.status)) }
         statusPanel = OptionsPanel(context, context.getString(R.string.search_sources), options) {
-            coordinator.retry(slots[it])
+            val slot = slots[it]
+            if (slot.canUnlock) {
+                unlock.start(slot.entry, accountFor(slot.entry)) { coordinator.retry(slot) }
+            } else coordinator.retry(slot)
         }.also { it.show() }
     }
 

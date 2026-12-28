@@ -33,9 +33,11 @@ internal class SearchCoordinator(
         var error: Int? = null
         var pending = true
 
+        val canUnlock get() = error == R.string.search_locked && entry.plexHome != null
         val retryable get() = error == R.string.search_failed_retry || error == R.string.search_timeout
         val status get() = when {
             pending -> R.string.search_pending
+            canUnlock -> R.string.search_unlock
             rows.isEmpty() -> error ?: R.string.search_no_matches
             else -> R.string.search_has_results
         }
@@ -54,7 +56,7 @@ internal class SearchCoordinator(
     fun cancel() = job.cancel()
 
     fun retry(slot: Slot) {
-        if (job.isActive && slot.retryable) {
+        if (job.isActive && (slot.retryable || slot.canUnlock)) {
             slot.error = null
             slot.pending = true
             onUpdate()

@@ -210,6 +210,7 @@
     <string name="search_timeout">Timed out · Retry</string>
     <string name="search_failed_retry">Search failed · Retry</string>
     <string name="search_session_expired">Sign in to this server again</string>
+    <string name="search_unlock">Locked · Select to unlock and search</string>
     <string name="search_locked">Unlock this account on its server first</string>
     <string name="search_has_results">Results available</string>
     <string name="search_no_matches">No matches</string>
