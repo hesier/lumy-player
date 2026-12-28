@@ -4,20 +4,28 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release has a `## <versionName> - <date>` section here and in the Chinese changelog. The release workflow uses both sections as the GitHub release notes, so add them before tagging. Changes that are not released yet go under `## Unreleased`; rename it to the new version when you bump `versionName`.
 
-## Unreleased
+## 0.7.0 - 2026-12-28
 
 ### Search
 
 - Search across saved servers, retry individual sources and play results without changing the active server.
 - Unlock locked Plex Home members directly from the search status panel and jump straight to a server's results.
 
-### Sign-in & navigation
+### UI & interaction
+
+- Polished TV visual hierarchy, focus motion, and navigation cues across the sidebar indicator, detail primary actions, player seek bar, and side panel transitions.
+- Added a top-right favorite badge on media cards (Jellyfin / Emby / fnOS) and unified favorite, watched, and unwatched badges with a translucent dark pill and bright accent foreground; removed the opaque background from the sidebar logo and centered it with the navigation icons.
+- Restricted long-press menus to movie, show, and episode cards, removing long-press actions from season tabs, cast cards, and season pickers, and fixed episode menu titles, watched-state refreshes, and confirm-key repeat focus jumps.
+- Automatically refresh opened cards in Library, full search results, collections/playlists, person lists, and Similar rows when returning from Details or playback.
+
+### Details & credits
+
+- Refresh episode credits smoothly without shifting the cast row; added native fnOS credit loading and Jellyfin/Emby guest star display.
+
+### Sign-in & servers
 
 - Detect expired sign-in sessions across servers (including fnOS native endpoints) and allow in-place re-login from Home, Library, Favorites, multi-server search, and Settings without losing server configuration.
 - Fixed a focus trap on the Favorites page where rapid errors while switching tabs pulled focus back to the Retry button and blocked navigation to the sidebar.
-
-### Emby
-
 - Fixed next-episode autoplay and special episode ordering on Emby servers, falling back to season lists when next-episode lookups fail or return inconsistent results.
 
 ## 0.6.11 - 2026-12-28
