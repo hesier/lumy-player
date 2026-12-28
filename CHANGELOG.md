@@ -4,10 +4,16 @@ English | [简体中文](CHANGELOG.zh-CN.md)
 
 Each release has a `## <versionName> - <date>` section here and in the Chinese changelog. The release workflow uses both sections as the GitHub release notes, so add them before tagging. Changes that are not released yet go under `## Unreleased`; rename it to the new version when you bump `versionName`.
 
-## Unreleased
+## 0.6.11 - 2026-12-28
 
-- App updates try mirrors in order and fall back to GitHub direct if all mirrors fail. The built-in mirrors have been replaced, and custom addresses can be separated with commas.
-- Added a mirror test in Settings to check whether each configured mirror can serve the update manifest.
+### In-app updates
+
+- Updated the built-in mirrors. You can now enter multiple custom mirror URLs separated by commas. Lumy tries each mirror in order, then connects directly to GitHub if all mirrors fail.
+- Added a mirror test in Settings to check whether each mirror can provide the update manifest.
+
+### Emby
+
+- Improved compatibility with Emby servers where series details could fail to load or episode lists could appear empty. Lumy now sorts episodes by season and episode number when the server returns them out of order.
 
 ## 0.6.10 - 2026-12-16
 
