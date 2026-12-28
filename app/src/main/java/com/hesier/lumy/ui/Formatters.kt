@@ -33,7 +33,7 @@ fun MediaItem.landscapeSubtitle(context: Context): String? {
         ?: year?.toString()
 }
 
-fun MediaItem.heroTitle(): String = cardTitle()
+fun MediaItem.heroTitle(): String = if (type == MediaType.SEASON) showTitle ?: title else cardTitle()
 
 /** 首页顶部：名称 + 小字副标题（剧集：第几集 · 集名；季：季名） */
 fun MediaItem.heroLine(context: Context): CharSequence {
@@ -42,7 +42,7 @@ fun MediaItem.heroLine(context: Context): CharSequence {
         MediaType.SEASON -> title
         else -> null
     }?.takeIf { it.isNotBlank() } ?: return heroTitle()
-    val name = if (type == MediaType.SEASON) showTitle ?: title else heroTitle()
+    val name = heroTitle()
     return SpannableStringBuilder(name).apply {
         append("   ")
         val start = length
@@ -53,18 +53,29 @@ fun MediaItem.heroLine(context: Context): CharSequence {
 }
 
 fun MediaItem.heroMeta(context: Context): String = buildList {
+    val remaining = if (!watched) durationMs?.let { d -> viewOffsetMs?.let { d - it } }?.takeIf { it > 60_000 } else null
     when (type) {
         MediaType.EPISODE -> {
             episodeCode(context)?.let(::add)
-            add(title)
+            title.takeIf { it.isNotBlank() }?.let(::add)
+            remaining?.let { add(context.getString(R.string.remaining, formatDuration(context, it))) }
+                ?: durationMs?.let { add(formatDuration(context, it)) }
+        }
+        MediaType.SEASON -> {
+            title.takeIf { it.isNotBlank() }?.let(::add)
+            childCount?.let { add(context.resources.getQuantityString(R.plurals.library_count, it, it)) }
         }
         MediaType.SHOW -> {
             year?.let { add(it.toString()) }
             unwatchedCount?.takeIf { it > 0 }?.let { add(context.resources.getQuantityString(R.plurals.unwatched_episodes, it, it)) }
         }
+        MediaType.COLLECTION, MediaType.PLAYLIST -> {
+            childCount?.let { add(context.resources.getQuantityString(R.plurals.library_count, it, it)) }
+        }
         else -> {
             year?.let { add(it.toString()) }
-            durationMs?.let { add(formatDuration(context, it)) }
+            remaining?.let { add(context.getString(R.string.remaining, formatDuration(context, it))) }
+                ?: durationMs?.let { add(formatDuration(context, it)) }
         }
     }
 }.joinToString("  ·  ")

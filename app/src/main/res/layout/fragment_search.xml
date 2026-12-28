@@ -9,7 +9,7 @@
         android:orientation="vertical">
 
         <LinearLayout
-            android:layout_width="560dp"
+            android:layout_width="680dp"
             android:layout_height="48dp"
             android:layout_marginStart="24dp"
             android:layout_marginTop="40dp"
@@ -42,8 +42,8 @@
                 android:layout_height="match_parent"
                 android:layout_marginStart="10dp"
                 android:nextFocusLeft="@id/query"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
                 android:text="@string/search_current_server"
                 android:visibility="gone" />
 

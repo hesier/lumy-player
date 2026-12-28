@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 展开时的侧边栏面板：主体不透明，避免后面的文字透出来 -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/sidebar_bg" />
-</shape>
+<!-- 展开时的侧边栏面板：单层绘制（零额外 overdraw），右侧带 1dp 极淡边线分隔内容区 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:top="-1dp"
+        android:left="-1dp"
+        android:bottom="-1dp">
+        <shape>
+            <solid android:color="@color/sidebar_bg" />
+            <stroke android:width="1dp" android:color="@color/border_subtle" />
+        </shape>
+    </item>
+</layer-list>

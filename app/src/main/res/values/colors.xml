@@ -19,6 +19,9 @@
     <color name="fill_strong">#1F000000</color>
     <color name="fill">#0F000000</color>
     <color name="fill_faint">#0A000000</color>
+    <color name="border_subtle">#1A000000</color>
+    <color name="primary_button_bg">#1FC98A00</color>
+    <color name="primary_button_stroke">#80C98A00</color>
     <color name="scrim_left_center">#B3EEEFF2</color>
     <color name="scrim_bottom_center">#E6EEEFF2</color>
     <color name="scrim_end">#00EEEFF2</color>

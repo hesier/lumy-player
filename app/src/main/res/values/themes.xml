@@ -32,8 +32,8 @@
         <item name="android:windowAnimationStyle">@style/PanelAnimation</item>
     </style>
     <style name="PanelAnimation" parent="">
-        <item name="android:windowEnterAnimation">@android:anim/fade_in</item>
-        <item name="android:windowExitAnimation">@android:anim/fade_out</item>
+        <item name="android:windowEnterAnimation">@anim/panel_enter</item>
+        <item name="android:windowExitAnimation">@anim/panel_exit</item>
     </style>
 
     <style name="Text.Hero" parent="">

@@ -33,7 +33,8 @@
                     android:id="@+id/poster_frame"
                     android:layout_width="160dp"
                     android:layout_height="240dp"
-                    android:background="@drawable/card_placeholder">
+                    android:background="@drawable/card_placeholder"
+                    android:foreground="@drawable/poster_border">
 
                     <ImageView
                         android:id="@+id/poster"

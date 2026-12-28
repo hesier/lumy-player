@@ -16,7 +16,8 @@ import com.hesier.lumy.R
 import com.hesier.lumy.databinding.FragmentHomeBinding
 import com.hesier.lumy.tv.WatchNextManager
 import com.hesier.lumy.tv.WatchNextSession
-import com.hesier.lumy.ui.heroLine
+import com.hesier.lumy.ui.heroMeta
+import com.hesier.lumy.ui.heroTitle
 import com.hesier.lumy.ui.widget.HubRowAdapter
 import com.hesier.lumy.ui.widget.StartAlignedLayoutManager
 import com.hesier.lumy.ui.widget.attempt
@@ -125,6 +126,7 @@ class HomeFragment : Fragment(), ItemChangeListener {
             rowsAdapter = null
             screen.rows.adapter = null
             screen.heroTitle.text = ""
+            screen.heroMeta.text = ""
             host.showBackdrop(null)
             if (rows == null) screen.state.showMessage(getString(R.string.home_empty))
             else screen.state.showMessage(getString(R.string.home_rows_hidden), getString(R.string.home_rows_visibility)) {
@@ -156,7 +158,9 @@ class HomeFragment : Fragment(), ItemChangeListener {
 
     private fun onItemFocused(item: MediaItem) {
         val b = _binding ?: return
-        b.heroTitle.text = item.heroLine(requireContext())
+        val ctx = requireContext()
+        b.heroTitle.text = item.heroTitle()
+        b.heroMeta.text = item.heroMeta(ctx)
         host.showBackdrop(item)
     }
 }

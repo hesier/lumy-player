@@ -121,9 +121,11 @@
             android:layout_height="28dp"
             android:layout_marginTop="18dp"
             android:background="@drawable/seek_focus_bg"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:focusable="true"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp">
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
 
             <ProgressBar
                 android:id="@+id/seek_bar"
@@ -133,6 +135,16 @@
                 android:layout_gravity="center_vertical"
                 android:max="10000"
                 android:progressDrawable="@drawable/seek_track" />
+
+            <View
+                android:id="@+id/seek_thumb"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_gravity="center_vertical|start"
+                android:alpha="0"
+                android:background="@drawable/seek_thumb"
+                android:scaleX="0.6"
+                android:scaleY="0.6" />
         </FrameLayout>
 
         <!-- 固定高度：拖动时出现的目标时间不能撑高这一行，否则整个进度条会往上跳 -->

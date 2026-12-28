@@ -2,11 +2,14 @@ package com.hesier.lumy.ui.widget
 
 import android.view.View
 import android.view.ViewOutlineProvider
+import android.view.animation.DecelerateInterpolator
 import com.hesier.lumy.core.HttpStatusException
 import com.hesier.lumy.databinding.ViewStateBinding
 import kotlinx.coroutines.CancellationException
 
 private const val FOCUS_SCALE = 1.08f
+private const val FOCUS_DURATION_MS = 160L
+private val FOCUS_INTERPOLATOR = DecelerateInterpolator(2f)
 
 /** 获得焦点时放大，TV 上用户靠这个判断当前位置 */
 fun View.scaleOnFocus(scale: Float = FOCUS_SCALE) = scaleOnFocus(this, scale)
@@ -18,19 +21,20 @@ fun View.scaleOnFocus(scale: Float = FOCUS_SCALE) = scaleOnFocus(this, scale)
 fun View.scaleOnFocus(target: View, scale: Float = FOCUS_SCALE) {
     setOnFocusChangeListener { v, hasFocus ->
         val s = if (hasFocus) scale else 1f
-        target.animate().scaleX(s).scaleY(s).setDuration(150).start()
-        // 放大后盖住相邻卡片
+        target.animate().scaleX(s).scaleY(s).setDuration(FOCUS_DURATION_MS).setInterpolator(FOCUS_INTERPOLATOR).start()
+        // Keep 1px Z lift so the focused card draws above neighbors without triggering heavy shadow passes.
         v.translationZ = if (hasFocus) 1f else 0f
     }
 }
 
 /** 重新绑定或复用卡片时，按当前焦点状态直接设定放大比例（不做动画） */
 fun View.syncFocusScale(target: View, scale: Float = FOCUS_SCALE) {
-    val s = if (hasFocus()) scale else 1f
+    val focused = hasFocus()
+    val s = if (focused) scale else 1f
     target.animate().cancel()
     target.scaleX = s
     target.scaleY = s
-    translationZ = if (hasFocus()) 1f else 0f
+    translationZ = if (focused) 1f else 0f
 }
 
 /** 按背景的圆角裁剪子 View（图片），API 21 起可用 */

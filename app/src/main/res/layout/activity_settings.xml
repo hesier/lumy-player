@@ -26,11 +26,18 @@
             android:layout_width="200dp"
             android:layout_height="match_parent" />
 
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="20dp"
+            android:layout_marginBottom="@dimen/screen_padding_v"
+            android:background="@color/border_subtle" />
+
         <com.hesier.lumy.ui.widget.PreferredFocusRecyclerView
             android:id="@+id/list"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginStart="40dp"
+            android:layout_marginStart="20dp"
             android:layout_weight="1"
             android:clipToPadding="false"
             android:paddingBottom="@dimen/screen_padding_v" />

@@ -201,7 +201,14 @@ internal class PlayerMenus(
         }
         row.addActionButton(R.drawable.ic_more, activity.getString(R.string.player_more)) { showMore() }
         binding.seek.setOnFocusChangeListener { _, hasFocus ->
-            binding.seekBar.animate().scaleY(if (hasFocus) 1.6f else 1f).setDuration(120).start()
+            binding.seekBar.animate().scaleY(if (hasFocus) 1.6f else 1f).setDuration(140).start()
+            val thumbScale = if (hasFocus) 1f else 0.6f
+            binding.seekThumb.animate()
+                .alpha(if (hasFocus) 1f else 0f)
+                .scaleX(thumbScale)
+                .scaleY(thumbScale)
+                .setDuration(140)
+                .start()
         }
     }
 

@@ -28,11 +28,16 @@ internal class PlayerSeekController(
     var scrubTarget: Long? = null
         private set
 
+    init {
+        binding.seekBar.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateThumbPosition() }
+    }
+
     fun updateProgress() {
         val duration = durationMs().takeIf { it > 0 } ?: return
         val shown = scrubTarget ?: positionMs()
         binding.seekBar.progress = (shown * 10_000 / duration).toInt()
         binding.seekBar.secondaryProgress = (bufferedMs() * 10_000 / duration).toInt()
+        updateThumbPosition()
         binding.position.text = formatClock(positionMs())
         binding.remaining.text = if (settings.showRemainingTime) {
             "-" + formatClock((duration - shown).coerceAtLeast(0))
@@ -41,6 +46,15 @@ internal class PlayerSeekController(
         }
         binding.scrub.visibility = if (scrubTarget != null) View.VISIBLE else View.INVISIBLE
         binding.scrub.text = scrubTarget?.let { formatClock(it) }
+    }
+
+    private fun updateThumbPosition() {
+        val trackWidth = binding.seekBar.width
+        val thumbWidth = binding.seekThumb.width
+        if (trackWidth <= 0 || thumbWidth <= 0) return
+        val fraction = (binding.seekBar.progress / 10_000f).coerceIn(0f, 1f)
+        binding.seekThumb.translationX = (trackWidth * fraction - thumbWidth / 2f)
+            .coerceIn(0f, (trackWidth - thumbWidth).coerceAtLeast(0).toFloat())
     }
 
     /** Delay seeks during remote repeats to avoid requesting each intermediate position. */

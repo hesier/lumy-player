@@ -398,15 +398,15 @@ class DetailActivity : ThemedActivity() {
                 } else {
                     getString(R.string.action_play)
                 }
-                binding.actions.addActionButton(R.drawable.ic_play, label) { play(next, next.viewOffsetMs ?: 0) }
+                binding.actions.addActionButton(R.drawable.ic_play, label, primary = true) { play(next, next.viewOffsetMs ?: 0) }
             }
         } else {
             val resume = item.viewOffsetMs?.takeIf { it > 30_000 }
             if (resume != null) {
-                binding.actions.addActionButton(R.drawable.ic_play, getString(R.string.action_resume, formatClock(resume))) { play(item, resume) }
+                binding.actions.addActionButton(R.drawable.ic_play, getString(R.string.action_resume, formatClock(resume)), primary = true) { play(item, resume) }
                 binding.actions.addActionButton(R.drawable.ic_replay, getString(R.string.action_restart)) { play(item, 0) }
             } else {
-                binding.actions.addActionButton(R.drawable.ic_play, getString(R.string.action_play)) { play(item, 0) }
+                binding.actions.addActionButton(R.drawable.ic_play, getString(R.string.action_play), primary = true) { play(item, 0) }
             }
             if ((d?.versions?.size ?: 0) > 1) {
                 binding.actions.addActionButton(R.drawable.ic_layers, getString(R.string.action_version)) { pickVersion(d!!) }

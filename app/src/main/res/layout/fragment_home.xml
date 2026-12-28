@@ -8,25 +8,41 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <!-- 顶部信息区：展示当前聚焦条目，随焦点更新 -->
-        <!-- 顶部只显示当前聚焦条目的名称，后面跟小字副标题（季名 / 第几集·集名）。
-             固定高度，中英文字体高度不同也不会让下面的行跳动 -->
+        <!-- 顶部信息区：展示当前聚焦条目，随焦点更新。
+             固定高度，中英文字体高度或副信息有无都不会让下面的行跳动 -->
         <FrameLayout
             android:id="@+id/hero"
             android:layout_width="match_parent"
             android:layout_height="132dp"
             android:paddingStart="24dp"
             android:paddingEnd="@dimen/screen_padding_h"
-            android:paddingBottom="18dp">
+            android:paddingBottom="16dp">
 
-            <TextView
-                android:id="@+id/hero_title"
-                style="@style/Text.Hero"
-                android:layout_width="wrap_content"
-                android:layout_height="48sp"
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_gravity="bottom"
-                android:gravity="bottom"
-                android:includeFontPadding="false" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/hero_title"
+                    style="@style/Text.Hero"
+                    android:layout_width="wrap_content"
+                    android:layout_height="42sp"
+                    android:gravity="bottom"
+                    android:includeFontPadding="false" />
+
+                <TextView
+                    android:id="@+id/hero_meta"
+                    style="@style/Text.Body"
+                    android:layout_width="wrap_content"
+                    android:layout_height="22sp"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:gravity="center_vertical"
+                    android:includeFontPadding="false"
+                    android:maxLines="1" />
+            </LinearLayout>
         </FrameLayout>
 
         <androidx.recyclerview.widget.RecyclerView
