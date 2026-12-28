@@ -203,6 +203,8 @@ class CardAdapter(
 
         fun bind(item: MediaItem?, adapterIndex: Int) {
             this.item = item
+            // Only cards backed by a context menu should participate in long-press tracking.
+            itemView.isLongClickable = item != null && owner.onLongClick != null
             itemView.syncFocusScale(frame)
             itemView.isSelected = owner.isSelected(adapterIndex)
             if (item == null) {

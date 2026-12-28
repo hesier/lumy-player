@@ -79,6 +79,7 @@ class DetailActivity : ThemedActivity() {
     private var seasonEpisodes: List<MediaItem> = emptyList()
     private var seasonJob: Job? = null
     private var episodesAdapter: CardAdapter? = null
+    private var similarAdapter: CardAdapter? = null
 
     private var versionIndex = 0
     private lateinit var fileInfo: FileInfoSection
@@ -560,6 +561,7 @@ class DetailActivity : ThemedActivity() {
                 holder.view.isActivated = false
                 holder.view.onFocusChangeListener = null
                 holder.view.setOnLongClickListener(null)
+                holder.view.isLongClickable = false
                 holder.view.setOnKeyListener(null)
                 holder.view.setOnClickListener {
                     val show = main?.item ?: return@setOnClickListener
@@ -572,11 +574,9 @@ class DetailActivity : ThemedActivity() {
             holder.view.isActivated = season.id == currentSeasonId
             holder.view.setOnFocusChangeListener { v, hasFocus -> if (hasFocus) onSeasonFocused(season, v) }
             holder.view.setOnClickListener { seasonJob?.cancel(); switchSeason(season) }
-            holder.view.setOnLongClickListener { showCardMenu(season); true }
-            holder.view.setOnKeyListener { _, keyCode, event ->
-                if (keyCode == android.view.KeyEvent.KEYCODE_MENU && event.action == android.view.KeyEvent.ACTION_UP) showCardMenu(season)
-                keyCode == android.view.KeyEvent.KEYCODE_MENU
-            }
+            holder.view.setOnLongClickListener(null)
+            holder.view.isLongClickable = false
+            holder.view.setOnKeyListener(null)
         }
 
         inner class Holder(val view: TextView) : RecyclerView.ViewHolder(view)
@@ -588,7 +588,7 @@ class DetailActivity : ThemedActivity() {
         server, HubStyle.LANDSCAPE,
         onFocused = ::selectEpisode,
         onClick = ::onEpisodeClicked,
-        onLongClick = ::showCardMenu,
+        onLongClick = ::showEpisodeMenu,
     ).also {
         episodesAdapter = it
         binding.episodes.adapter = it
@@ -726,15 +726,34 @@ class DetailActivity : ThemedActivity() {
             if (similar.isEmpty()) return@launch
             binding.similarTitle.visibility = View.VISIBLE
             binding.similar.visibility = View.VISIBLE
-            binding.similar.adapter = CardAdapter(server, HubStyle.POSTER, onFocused = {}, onClick = { Navigator.openWithSource(this@DetailActivity, it, server) }, onLongClick = ::showCardMenu)
-                .also { it.submit(similar) }
+            val adapter = CardAdapter(
+                server, HubStyle.POSTER,
+                onFocused = {},
+                onClick = { Navigator.openWithSource(this@DetailActivity, it, server) },
+                onLongClick = ::showSimilarMenu,
+            ).also { it.submit(similar) }
+            similarAdapter = adapter
+            binding.similar.adapter = adapter
         }
     }
 
-    private fun showCardMenu(card: MediaItem) {
+    private fun showEpisodeMenu(episode: MediaItem) {
+        ItemMenu.show(this, server, episode, inDetail = true) { changed ->
+            val favoriteOnly = changed.favorite != episode.favorite && changed.watched == episode.watched
+            if (changed.favorite != episode.favorite) favoriteChanges[changed.id] = changed.favorite
+            if (main?.item?.id == changed.id) main = main?.copy(item = changed)
+            if (selectedEpisode?.id == changed.id) selectedEpisode = changed
+            episodeDetails[changed.id]?.let { episodeDetails[changed.id] = it.copy(item = changed) }
+            seasonEpisodes = seasonEpisodes.map { if (it.id == changed.id) changed else it }
+            episodesAdapter?.update(changed)
+            renderHeader()
+            if (!favoriteOnly) afterWatchedChange()
+        }
+    }
+
+    private fun showSimilarMenu(card: MediaItem) {
         ItemMenu.show(this, server, card) { changed ->
-            afterFavoriteChange(changed)
-            if (changed.watched != card.watched) afterWatchedChange()
+            similarAdapter?.update(changed)
         }
     }
 

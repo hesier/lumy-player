@@ -15,6 +15,13 @@ import com.hesier.lumy.data.SavedServer
 /** 卡片下方的主标题：剧集显示剧名，和官方客户端一致 */
 fun MediaItem.cardTitle(): String = if (type == MediaType.EPISODE) showTitle ?: title else title
 
+/** Context menu title: episodes show their own code and title instead of the show title. */
+fun MediaItem.menuTitle(context: Context): String = if (type == MediaType.EPISODE) {
+    listOfNotNull(episodeCode(context), title.takeIf { it.isNotBlank() }).joinToString(" · ").ifBlank { cardTitle() }
+} else {
+    cardTitle()
+}
+
 fun MediaItem.cardSubtitle(context: Context): String? = when (type) {
     MediaType.EPISODE -> episodeCode(context)
     MediaType.SHOW -> unwatchedCount?.takeIf { it > 0 }?.let { context.resources.getQuantityString(R.plurals.unwatched_episodes, it, it) }

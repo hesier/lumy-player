@@ -33,6 +33,8 @@ class FileInfoSection(private val title: View, private val row: RecyclerView, pr
 
     private val context: Context get() = row.context
     private val adapter = CardsAdapter()
+    private var renderedVersion: MediaVersion? = null
+    private var hasRendered = false
 
     init {
         // 页面左边没有侧边栏，行首按左停在原地，不跳到上面的行
@@ -41,6 +43,9 @@ class FileInfoSection(private val title: View, private val row: RecyclerView, pr
     }
 
     fun render(version: MediaVersion?) {
+        if (hasRendered && renderedVersion == version) return
+        hasRendered = true
+        renderedVersion = version
         val cards = version?.takeIf { enabled }?.let(::cards).orEmpty()
         title.visibility = if (cards.isEmpty()) View.GONE else View.VISIBLE
         row.visibility = title.visibility

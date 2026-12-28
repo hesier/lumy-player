@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.view.KeyEvent
 import android.view.SoundEffectConstants
 import android.view.View
+import android.widget.EditText
 import androidx.fragment.app.FragmentActivity
 import com.hesier.lumy.LumyApp
 import com.hesier.lumy.data.AppLanguage
@@ -63,6 +64,14 @@ abstract class ThemedActivity : FragmentActivity() {
                 if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) startActivity(intent)
                 return true
             }
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0 && currentFocus !is EditText &&
+            (event.keyCode == KeyEvent.KEYCODE_DPAD_CENTER || event.keyCode == KeyEvent.KEYCODE_ENTER ||
+                event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER || event.keyCode == KeyEvent.KEYCODE_SPACE)
+        ) {
+            // View.onKeyDown only consumes repeatCount == 0; drop repeats so they never bubble
+            // into ScrollView (e.g. KEYCODE_SPACE pageScroll) and shift focus.
+            return true
         }
         val before = currentFocus
         val handled = super.dispatchKeyEvent(event)

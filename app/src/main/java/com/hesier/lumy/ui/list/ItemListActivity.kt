@@ -64,7 +64,8 @@ class ItemListActivity : ThemedActivity() {
         binding = ActivityItemListBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.title.text = intent.getStringExtra(EXTRA_TITLE)
-        adapter = CardAdapter(server, HubStyle.POSTER, onFocused = {}, onPositionClick = ::onItemClick, onLongClick = ::showMenu)
+        val menuHandler = if (kind == Kind.CONTAINER || kind == Kind.PERSON) ::showMenu else null
+        adapter = CardAdapter(server, HubStyle.POSTER, onFocused = {}, onPositionClick = ::onItemClick, onLongClick = menuHandler)
         binding.grid.layoutManager = GridLayoutManager(this, spanCount())
         binding.grid.addItemDecoration(object : RecyclerView.ItemDecoration() {
             private val gap = resources.getDimensionPixelSize(R.dimen.card_gap) + 6
