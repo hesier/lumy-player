@@ -335,12 +335,37 @@ class JellyfinMediaServer(
 
     override suspend fun children(id: String): List<MediaItem> {
         val parent = item(id, "") ?: return emptyList()
+        if (kind == ServerKind.EMBY && parent.type == "Season") {
+            return embyEpisodes(id, parent).map { it.toItem() }
+        }
         val b = when (parent.type) {
             "Series" -> userUrl("Shows/$id/Seasons")
             "Season" -> userUrl("Shows/${parent.seriesId ?: parent.parentId}/Episodes").addQueryParameter("SeasonId", id)
             else -> userUrl("Items").addAll("ParentId" to id, "SortBy" to "SortName")
         }
         return get<ItemsResult>(b.withFields()).items.map { it.toItem() }
+    }
+
+    private suspend fun embyEpisodes(seasonId: String, season: BaseItem): List<BaseItem> {
+        // Some Emby servers omit SeriesId, so start with the season itself.
+        val query = userUrl("Users/$userId/Items").addAll(
+            "ParentId" to seasonId, "Recursive" to "true", "IsFolder" to "false",
+            "IncludeItemTypes" to "Episode", "SortBy" to "ParentIndexNumber,IndexNumber",
+            "SortOrder" to "Ascending",
+        ).withFields()
+        val episodes = getOrNullOn404<ItemsResult>(query)?.items.orEmpty()
+        val seriesId = season.seriesId ?: season.parentId
+        val result = if (episodes.isEmpty() && !seriesId.isNullOrBlank()) {
+            val fallback = userUrl("Shows/$seriesId/Episodes").addQueryParameter("SeasonId", seasonId)
+            get<ItemsResult>(fallback.withFields()).items
+        } else {
+            episodes
+        }
+        // Some servers ignore SortBy and return items in scan order.
+        return result.sortedWith(
+            compareBy<BaseItem> { it.parentIndexNumber ?: Int.MAX_VALUE }
+                .thenBy { it.indexNumber ?: Int.MAX_VALUE },
+        )
     }
 
     override suspend fun playbackSource(request: PlaybackRequest): PlaybackSource {
@@ -501,9 +526,20 @@ class JellyfinMediaServer(
     private suspend fun items(vararg params: Pair<String, String>): List<MediaItem> =
         get<ItemsResult>(userUrl("Items").addAll(*params).withFields()).items.map { it.toItem() }
 
-    /** 按 id 取单个条目：/Items?Ids= 在各版本都有，/Items/{id} 只有 Jellyfin 10.9 以后才有 */
-    private suspend fun item(id: String, fields: String): BaseItem? =
-        get<ItemsResult>(userUrl("Items").addQueryParameter("Ids", id).withFields(fields)).items.firstOrNull()
+    private suspend fun item(id: String, fields: String): BaseItem? {
+        if (kind == ServerKind.EMBY) {
+            // Emby may return an empty list for Ids even when the item exists.
+            getOrNullOn404<BaseItem>(url("Users/$userId/Items/$id").withFields(fields))?.let { return it }
+        }
+        return get<ItemsResult>(userUrl("Items").addQueryParameter("Ids", id).withFields(fields)).items.firstOrNull()
+    }
+
+    private suspend inline fun <reified T> getOrNullOn404(b: HttpUrl.Builder): T? = try {
+        get<T>(b)
+    } catch (e: JellyfinHttpException) {
+        if (e.code != 404) throw e
+        null
+    }
 
     private suspend inline fun <reified T> get(b: HttpUrl.Builder): T =
         client.fetch(client.request(b.build().toString(), kind, session.token, deviceId).build())
