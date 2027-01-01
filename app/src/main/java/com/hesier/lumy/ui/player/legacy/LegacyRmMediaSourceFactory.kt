@@ -5,6 +5,7 @@ package com.hesier.lumy.ui.player.legacy
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.ClippingMediaSource
@@ -17,12 +18,13 @@ import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.text.SubtitleExtractor
 import androidx.media3.extractor.text.SubtitleParser
 
-/** Route explicitly identified RM media through FFmpeg, retaining the ordinary source pipeline. */
+/** Keep subtitle merging and clipping identical for the custom RM and Plex HLS sources. */
 class LegacyRmMediaSourceFactory(
     private val dataSources: DataSource.Factory,
     extractors: ExtractorsFactory,
     private var subtitleParsers: SubtitleParser.Factory,
     private val delegate: MediaSource.Factory,
+    private val hls: ((MediaItem, DataSource.Factory, SubtitleParser.Factory) -> MediaSource)? = null,
 ) : MediaSource.Factory by delegate {
     private val progressive = ProgressiveMediaSource.Factory(
         dataSources, LegacyRmProgressiveExtractor.Factory(dataSources, extractors),
@@ -38,10 +40,14 @@ class LegacyRmMediaSourceFactory(
         val local = mediaItem.localConfiguration ?: return delegate.createMediaSource(mediaItem)
         val extension = local.uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase()
         val realMedia = local.mimeType == MIME_TYPE || extension == "rm" || extension == "rmvb"
-        if (!realMedia || local.imageDurationMs != C.TIME_UNSET || local.adsConfiguration != null) {
+        if (local.imageDurationMs != C.TIME_UNSET || local.adsConfiguration != null) {
             return delegate.createMediaSource(mediaItem)
         }
-        val main = progressive.createMediaSource(mediaItem)
+        val main = when {
+            realMedia -> progressive.createMediaSource(mediaItem)
+            hls != null && local.mimeType == MimeTypes.APPLICATION_M3U8 -> hls(mediaItem, dataSources, subtitleParsers)
+            else -> return delegate.createMediaSource(mediaItem)
+        }
         val subtitles = local.subtitleConfigurations.map(::subtitleSource)
         val source = if (subtitles.isEmpty()) main else MergingMediaSource(main, *subtitles.toTypedArray())
         val clip = mediaItem.clippingConfiguration

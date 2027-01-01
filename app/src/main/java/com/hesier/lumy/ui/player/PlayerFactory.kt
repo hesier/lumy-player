@@ -66,6 +66,7 @@ object PlayerFactory {
         seekForwardMs: Long = 30_000,
         transferListener: TransferListener? = null,
         callFactory: okhttp3.Call.Factory? = null,
+        plexHls: Boolean = false,
     ): PlayerBundle {
         val network = OkHttpDataSource.Factory(callFactory ?: http).setDefaultRequestProperties(headers)
         transferListener?.let(network::setTransferListener)
@@ -87,6 +88,7 @@ object PlayerFactory {
         val mediaSources = com.hesier.lumy.ui.player.legacy.LegacyRmMediaSourceFactory(
             dataSources, extractors, subtitleParsers,
             DefaultMediaSourceFactory(dataSources, extractors).setSubtitleParserFactory(subtitleParsers),
+            if (plexHls) ::plexHlsSource else null,
         )
 
         val renderers = object : DefaultRenderersFactory(context) {
