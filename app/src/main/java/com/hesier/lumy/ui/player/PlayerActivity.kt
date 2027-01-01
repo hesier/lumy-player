@@ -175,6 +175,7 @@ class PlayerActivity : ThemedActivity() {
             seekBackMs = settings.seekBackMs, seekForwardMs = settings.seekForwardMs,
             transferListener = startupTransfer,
             callFactory = startupTransfer?.callFactory(playbackHttp),
+            plexHls = server.session.kind == ServerKind.PLEX,
         )
         playbackNetwork = bundle.network
         player = bundle.player

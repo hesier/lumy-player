@@ -5,11 +5,17 @@ package com.hesier.lumy.ui.player
 import android.app.Instrumentation
 import android.net.Uri
 import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
 import androidx.media3.datasource.TransferListener
+import androidx.media3.exoplayer.source.SampleQueue
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Deterministic stream fixtures test logical bytes separately from upstream prefetch notifications. */
 class BufferedHttpDataSourceTest(private val instrumentation: Instrumentation) {
@@ -18,9 +24,49 @@ class BufferedHttpDataSourceTest(private val instrumentation: Instrumentation) {
         byteReadsAndListeners()
         shortUnknownReads()
         reopenAndFailures()
+        checkHlsResume()
+        checkHlsOverlap()
         directLargeReads()
         metadataDelegation()
-        return "Buffered HTTP: byte stream, bounded prefetch, listener accounting, short reads, EOF, Range reopen, failures, metadata and large-read bypass passed"
+        return "Buffered HTTP: byte stream, bounded prefetch, listener accounting, short reads, EOF, Range reopen, HLS overlap, failures, metadata and large-read bypass passed"
+    }
+
+    private fun checkHlsResume() {
+        val root = "https://plex.example/video/:/transcode/universal/"
+        val segment = Uri.parse("${root}session/abc/base/00005.ts")
+        val offsets = mutableListOf<Long>()
+        val upstream = object : DataSource by Fixture(pattern(1024)) {
+            override fun open(dataSpec: DataSpec): Long {
+                offsets += dataSpec.position
+                if (offsets.size <= 3) throw InvalidResponseCodeException(404, null, null, emptyMap(), dataSpec, byteArrayOf())
+                return 1024L
+            }
+        }
+        val source = PlexSegmentSource(upstream, "${root}start.m3u8?session=abc", AtomicInteger())
+        fun open(position: Long) = source.open(DataSpec.Builder().setUri(segment).setPosition(position).build())
+        expectFailure { open(500) }
+        source.close()
+        open(500)
+        source.close()
+        open(700)
+        source.close()
+        // Two misses, three playlist requests, full segment, then 200 bytes into the new mux.
+        check(offsets == listOf(500L, 500L, 0L, 0L, 0L, 0L, 200L))
+    }
+
+    private fun checkHlsOverlap() {
+        val queue = SampleQueue.createWithoutDrm(DefaultAllocator(true, 1024))
+        val generation = AtomicInteger()
+        val track = SplicingTrack(queue, generation)
+        track.format(Format.Builder().setSampleMimeType(MimeTypes.VIDEO_H264).build())
+        fun keyframe(timeUs: Long) = track.sampleMetadata(timeUs, C.BUFFER_FLAG_KEY_FRAME, 0, 0, null)
+        try {
+            keyframe(0)
+            keyframe(10_000_000)
+            generation.incrementAndGet()
+            keyframe(8_000_000)
+            check(queue.writeIndex == 2 && queue.largestQueuedTimestampUs == 8_000_000L)
+        } finally { queue.release() }
     }
 
     private fun byteReadsAndListeners() {
